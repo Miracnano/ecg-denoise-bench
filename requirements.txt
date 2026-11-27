@@ -1,0 +1,26 @@
+# Referans ortam: Windows x64, Python 3.13.9, CPU.
+# CPU PyTorch paketi için ek dizin.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Bilimsel hesaplama, ECG ve PhysioNet
+numpy==2.3.5
+scipy==1.16.3
+pandas==2.3.3
+matplotlib==3.10.8
+wfdb==4.3.1
+PyWavelets==1.9.0
+neurokit2==0.2.12
+requests==2.32.5
+
+# ConvDAE
+torch==2.14.1+cpu ; sys_platform != "darwin"
+torch==2.14.1 ; sys_platform == "darwin"
+
+# Arayüz
+streamlit==1.51.0
+plotly==6.3.0
+
+# Notebook ortamı
+ipython==9.7.0
+ipykernel==6.31.0
+jupyterlab==4.4.7

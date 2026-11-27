@@ -1,0 +1,80 @@
+{
+  "dataset_id": "86ef862f1132266b431dca8596ea512b0822390caf658fc44b0e9b3ede412b6e",
+  "dataset_file_sha256": {
+    "clean.npy": "17ab7133846dd2fb39c0b73597bee42f4ce43d492124062bfeca0a6e4a5f519e",
+    "noisy.npy": "689b569d2afca7fa283a5b1733329e5f0431c1ed4af6c98bf1aa9beea870e379",
+    "noise_ref.npy": "18a9a71e434fe0d96179dfa9013e74ae3f88165916744214e77dfba18ae935a5",
+    "rpeaks.json": "260a84855f1d2cad8bc1c60c236d2be66058899746fbcd562a4de538bb5f4af9",
+    "manifest.csv": "d876c049962026f2c59902c1495e8c138ce125f2c90ebe82546fccfeda9a682f",
+    "meta.json": "6555d5b39c683f1253177acad9e3404a1b0aa7ffa57f369b52677b80b78ce049"
+  },
+  "methods": [
+    "ecg_clean",
+    "bandpass",
+    "wavelet",
+    "nlms",
+    "dae"
+  ],
+  "test_pairs": 720,
+  "result_rows": 3600,
+  "test_records": [
+    "119",
+    "121",
+    "123"
+  ],
+  "origin": "notebook",
+  "fs": 360,
+  "seg_len": 3600,
+  "seed": 42,
+  "device": "cpu",
+  "torch_threads": 4,
+  "timing_policy": "one_untimed_warmup_then_single_segment_call_perf_counter",
+  "timing_excludes": [
+    "data/model_loading",
+    "input_copy",
+    "metrics"
+  ],
+  "nonfinite_policy": "preserve_raw_NaN_inf_and_report_counts_in_metric_validity.csv",
+  "nlms_reference": "NSTDB_channel_1_scaled_by_same_alpha_as_added_channel_0",
+  "parameters": {
+    "ecg_clean": {
+      "method": "neurokit"
+    },
+    "bandpass": {
+      "low": 0.5,
+      "high": 40.0,
+      "order": 4
+    },
+    "wavelet": {
+      "wavelet": "sym8",
+      "requested_level": 8,
+      "effective_level": 7,
+      "remove_baseline": true,
+      "mode": "soft"
+    },
+    "nlms": {
+      "mu": 0.05,
+      "M": 32,
+      "eps": 1e-06
+    }
+  },
+  "checkpoint_sha256": "526fefad0f535f2c46ac80dc3ed463a19e53ba4b23b58a83214282e4c0448ce6",
+  "python_version": "3.13.9",
+  "packages": {
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scipy": "1.16.3",
+    "neurokit2": "0.2.12",
+    "PyWavelets": "1.9.0",
+    "torch": "2.14.1+cpu"
+  },
+  "source_sha256": {
+    "benchmark.py": "368163e40eae369a0491f23e79838a8bc7656ca6348f9f15d2e5bd7520a80206",
+    "model.py": "34f23c598cab9374f87ed4621d06312a8389cf27739931d519af88fc957c7296",
+    "baselines.py": "1f3699b3b245da39497b494ae53aa8061b24a3b28858c2fde349445f8d028199",
+    "metrics.py": "2426c2c8dd01c8ca386de98add019e7ef63d1c965f3d5c966fff7a9c3e2e9b05",
+    "summarize.py": "1a3444ac2ae59c19cf1e93e11eee92f1873497203a2d78ca967a3ed3ff825617"
+  },
+  "source_hash_role": "exporter_and_current_method_sources",
+  "results_sha256": "2c5c20927453d1827f4cdc61b19bc3790ea45309d20c968368a222fbb0518535"
+}

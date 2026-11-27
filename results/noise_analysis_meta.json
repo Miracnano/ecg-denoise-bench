@@ -1,0 +1,43 @@
+{
+  "analysis_date": "2026-10-27",
+  "dataset_id": "86ef862f1132266b431dca8596ea512b0822390caf658fc44b0e9b3ede412b6e",
+  "results_sha256": "2ce51f71e6da3ef4d8b6b6baf7e740bcf4a5dda6fdf022a13eb3d6cbf6ade351",
+  "dataset_file_sha256": {
+    "clean.npy": "17ab7133846dd2fb39c0b73597bee42f4ce43d492124062bfeca0a6e4a5f519e",
+    "noisy.npy": "689b569d2afca7fa283a5b1733329e5f0431c1ed4af6c98bf1aa9beea870e379",
+    "noise_ref.npy": "18a9a71e434fe0d96179dfa9013e74ae3f88165916744214e77dfba18ae935a5",
+    "rpeaks.json": "260a84855f1d2cad8bc1c60c236d2be66058899746fbcd562a4de538bb5f4af9",
+    "manifest.csv": "d876c049962026f2c59902c1495e8c138ce125f2c90ebe82546fccfeda9a682f",
+    "meta.json": "6555d5b39c683f1253177acad9e3404a1b0aa7ffa57f369b52677b80b78ce049"
+  },
+  "noise_component": "noisy.astype(float64)-clean.astype(float64)",
+  "welch": {
+    "fs": 360,
+    "window": "hann",
+    "nperseg": 2048,
+    "noverlap": 1024,
+    "detrend": false,
+    "scaling": "density"
+  },
+  "frequency_step_hz": 0.17578125,
+  "aggregation": "unit_area_PSD_per_window_then_equal_window_average",
+  "window_counts": {
+    "clean": 60,
+    "bw": 240,
+    "ma": 240,
+    "em": 240
+  },
+  "numpy_version": "2.3.5",
+  "scipy_version": "1.16.3",
+  "sources": [
+    "https://www.physionet.org/content/nstdb/1.0.0/",
+    "https://physionet.org/physiotools/wag/nst-1.htm",
+    "https://pywavelets.readthedocs.io/en/latest/ref/thresholding-functions.html"
+  ],
+  "output_sha256": {
+    "noise_type_analysis.md": "45c0050f463ffef5dc022da97b7b6b3b7b0c6dd76cedb4ec1cfc4cf1578f0d98",
+    "noise_type_comparison.csv": "3ff55ab0c0f72fa38be7f56516372151b3a75dd1a97cece09f987130f3ca86cd",
+    "noise_psd_diagnostics.csv": "0f83ca85f4884b7122b5536b136c4e386c09ca6a6a9d72bb0092ffdcd3bf8d74",
+    "figures/noise_spectrum_test.png": "40812c1a3084604239c582095f5f2b00fc4aa76f60b208de7c302e5d780c5810"
+  }
+}

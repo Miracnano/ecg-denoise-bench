@@ -1,0 +1,71 @@
+{
+  "fs": 360,
+  "seg_len": 3600,
+  "seed": 42,
+  "synthetic": false,
+  "records": [
+    "100",
+    "101",
+    "103",
+    "105",
+    "111",
+    "113",
+    "117",
+    "119",
+    "121",
+    "123"
+  ],
+  "test_records": [
+    "119",
+    "121",
+    "123"
+  ],
+  "noise_types": [
+    "bw",
+    "ma",
+    "em"
+  ],
+  "snr_levels": [
+    -6,
+    0,
+    6,
+    12
+  ],
+  "protocol_version": "e01-e07-v1",
+  "seg_sec": 10,
+  "n_seg_per_record": 20,
+  "clean_count": 200,
+  "pair_count": 2400,
+  "ecg_channel": {
+    "index": 0,
+    "name": "MLII",
+    "unit": "mV",
+    "validated": true
+  },
+  "noise_channel": 0,
+  "reference_channel": 1,
+  "reference_scaling": "same_alpha_as_added_noise",
+  "centering": "per_window_mean_removed_from_clean_and_both_noise_channels",
+  "noise_window_policy": "independent_draw_per_pair_and_snr",
+  "last_noise_start_inclusive": false,
+  "rng": "PCG64",
+  "snr_tolerance_db": 0.001,
+  "python_version": "3.13.9",
+  "packages": {
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scipy": "1.16.3",
+    "wfdb": "4.3.1",
+    "PyWavelets": "1.9.0",
+    "neurokit2": "0.2.12"
+  },
+  "generator_sha256": "941102e56d44e1e321dc5b941e330833ed405505561345966e6b7a1083265e37",
+  "file_sha256": {
+    "clean.npy": "17ab7133846dd2fb39c0b73597bee42f4ce43d492124062bfeca0a6e4a5f519e",
+    "noisy.npy": "689b569d2afca7fa283a5b1733329e5f0431c1ed4af6c98bf1aa9beea870e379",
+    "noise_ref.npy": "18a9a71e434fe0d96179dfa9013e74ae3f88165916744214e77dfba18ae935a5",
+    "rpeaks.json": "260a84855f1d2cad8bc1c60c236d2be66058899746fbcd562a4de538bb5f4af9",
+    "manifest.csv": "d876c049962026f2c59902c1495e8c138ce125f2c90ebe82546fccfeda9a682f"
+  },
+  "dataset_id": "86ef862f1132266b431dca8596ea512b0822390caf658fc44b0e9b3ede412b6e"
+}

@@ -1,0 +1,55 @@
+{
+  "run_id": "5705eca2a4334299b2fe61b3f5a1fe7b",
+  "started_at_utc": "2026-10-27T19:31:27.364445+00:00",
+  "completed": true,
+  "completed_at_utc": "2026-10-27T19:31:45.317141+00:00",
+  "origin": "notebook",
+  "dataset_id": "86ef862f1132266b431dca8596ea512b0822390caf658fc44b0e9b3ede412b6e",
+  "dataset_file_sha256": {
+    "clean.npy": "17ab7133846dd2fb39c0b73597bee42f4ce43d492124062bfeca0a6e4a5f519e",
+    "noisy.npy": "689b569d2afca7fa283a5b1733329e5f0431c1ed4af6c98bf1aa9beea870e379",
+    "noise_ref.npy": "18a9a71e434fe0d96179dfa9013e74ae3f88165916744214e77dfba18ae935a5",
+    "rpeaks.json": "260a84855f1d2cad8bc1c60c236d2be66058899746fbcd562a4de538bb5f4af9",
+    "manifest.csv": "d876c049962026f2c59902c1495e8c138ce125f2c90ebe82546fccfeda9a682f",
+    "meta.json": "6555d5b39c683f1253177acad9e3404a1b0aa7ffa57f369b52677b80b78ce049"
+  },
+  "detectors": [
+    "neurokit",
+    "pantompkins1985",
+    "hamilton2002"
+  ],
+  "test_pairs": 720,
+  "result_rows": 2160,
+  "test_records": [
+    "119",
+    "121",
+    "123"
+  ],
+  "input": "noisy.npy",
+  "additional_ecg_clean": false,
+  "correct_artifacts": false,
+  "automatic_delay_correction": false,
+  "fs": 360,
+  "seg_len": 3600,
+  "tolerance_ms": 50,
+  "tol_samples": 18,
+  "edge_margin_samples": 0,
+  "matching": "one_to_one_maximum_count",
+  "aggregation": "sum_TP_FP_FN_then_compute_ratios",
+  "undefined_ratio": "NaN",
+  "timing_policy": "single_ecg_peaks_call_no_warmup_no_metric_time",
+  "neurokit2_version": "0.2.12",
+  "python_version": "3.13.9",
+  "source_sha256": {
+    "compare_detectors.py": "746f6f56f1d2e1812fdce93a88ab69d02e30c7159bd390ab94aa99dd970270df",
+    "metrics.py": "2426c2c8dd01c8ca386de98add019e7ef63d1c965f3d5c966fff7a9c3e2e9b05",
+    "benchmark.py": "368163e40eae369a0491f23e79838a8bc7656ca6348f9f15d2e5bd7520a80206"
+  },
+  "output_sha256": {
+    "detector_pairs.csv": "ecfb040e81e2c397637e0de63ed13cf886644ec055e162cfe45577ffa049f970",
+    "detector_summary.csv": "753d00e69c9815c8dc2f9bf153534dea1a465ea623c6d389fc6e616be1c3b789",
+    "detector_by_noise.csv": "80fb025e0d73cb1c2aa347b10f4bb4b55401a931aef7d0be699bbb17e708c838",
+    "detector_overall.csv": "21e9ceb83501e17cb637a6ccf093220f48ac4e5304a67274c23a7795b576c640",
+    "figures/detector_comparison.png": "61181cce66b984ddb64e022a2cb7c18d69acd21a8d979b40a374cf7e512fe5d2"
+  }
+}

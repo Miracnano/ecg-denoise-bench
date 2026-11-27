@@ -1,0 +1,46 @@
+{
+  "model": "ConvDAE",
+  "kernel_size": 15,
+  "seed": 42,
+  "epochs": 15,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "optimizer": "Adam",
+  "loss": "MSE on input-normalized targets",
+  "device": "cpu",
+  "torch_version": "2.14.1+cpu",
+  "python_version": "3.13.9",
+  "num_threads": 4,
+  "deterministic_algorithms": true,
+  "train_records": [
+    100,
+    101,
+    103,
+    105,
+    111,
+    113,
+    117
+  ],
+  "test_records_excluded": [
+    119,
+    121,
+    123
+  ],
+  "train_pairs": 1680,
+  "validation": null,
+  "checkpoint_policy": "final_epoch_15_fixed_before_training_no_test_selection",
+  "normalization": "per_noisy_window_mean_and_std_plus_1e-8_shared_with_target",
+  "fs": 360,
+  "seg_len": 3600,
+  "dataset_id": "86ef862f1132266b431dca8596ea512b0822390caf658fc44b0e9b3ede412b6e",
+  "dataset_file_sha256": {
+    "clean.npy": "17ab7133846dd2fb39c0b73597bee42f4ce43d492124062bfeca0a6e4a5f519e",
+    "noisy.npy": "689b569d2afca7fa283a5b1733329e5f0431c1ed4af6c98bf1aa9beea870e379",
+    "noise_ref.npy": "18a9a71e434fe0d96179dfa9013e74ae3f88165916744214e77dfba18ae935a5",
+    "rpeaks.json": "260a84855f1d2cad8bc1c60c236d2be66058899746fbcd562a4de538bb5f4af9",
+    "manifest.csv": "d876c049962026f2c59902c1495e8c138ce125f2c90ebe82546fccfeda9a682f",
+    "meta.json": "6555d5b39c683f1253177acad9e3404a1b0aa7ffa57f369b52677b80b78ce049"
+  },
+  "checkpoint_sha256": "526fefad0f535f2c46ac80dc3ed463a19e53ba4b23b58a83214282e4c0448ce6",
+  "final_train_mse": 0.09835890971478961
+}

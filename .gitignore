@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.env
+
+# Local inputs, generated runs and working backups.
+data/raw/*
+!data/raw/.gitkeep
+data/processed_*/
+notebooks/backups/
+results/backups/
+results/deneme/
+results/klasik/
