@@ -201,20 +201,28 @@ def metric_validity(results):
 
 
 def output_paths(out, data_dir, checkpoint, training_meta_path):
-    """Ortak kayıt akışında da veri/kaynak/model üzerine yazmayı engelle."""
+    """Sonuç CSV'si ve bağlı çıktıların hedeflerini kayıttan önce doğrula."""
     out = Path(out)
+    if out.suffix.lower() != ".csv":
+        raise ValueError("Benchmark sonuç dosyasının uzantısı .csv olmalı.")
+
     destinations = [out, out.parent / "timing_summary.csv",
-                    out.parent / "metric_validity.csv", out.parent / "benchmark_meta.json"]
-    protected_dirs = [ROOT / "src", ROOT / "tests", ROOT / "notebooks", ROOT / "data", Path(data_dir)]
-    for destination in destinations:
-        target = destination.resolve()
-        if (target in (Path(checkpoint).resolve(), Path(training_meta_path).resolve())
-                or any(target.is_relative_to(d.resolve()) for d in protected_dirs)):
+                    out.parent / "metric_validity.csv", out.parent / "summary_method_noise_snr.csv",
+                    out.parent / "figures" / "boxplot_method_noise.png",
+                    out.parent / "figures" / "line_method_snr.png", out.parent / "benchmark_meta.json"]
+    root = ROOT.resolve()
+    results_dir = (root / "results").resolve()
+    protected_dirs = (root / "src", root / "tests", root / "notebooks", root / "data", Path(data_dir))
+    protected_dirs = tuple(folder.resolve() for folder in protected_dirs)
+    model_files = (Path(checkpoint).resolve(), Path(training_meta_path).resolve())
+    targets = [destination.resolve() for destination in destinations]
+    for target in targets:
+        if target.is_relative_to(root) and not target.is_relative_to(results_dir):
+            raise ValueError("Depo içindeki benchmark çıktıları results/ altında olmalı.")
+        if target in model_files or any(target.is_relative_to(folder) for folder in protected_dirs):
             raise ValueError("Benchmark çıktısı veri, kaynak veya model üzerine yazamaz.")
-    if len(set(p.resolve() for p in destinations)) != len(destinations):
+    if len(set(targets)) != len(targets):
         raise ValueError("Çıktı dosyaları aynı ada sahip olamaz.")
-    if out.resolve() == (out.parent / "summary_method_noise_snr.csv").resolve():
-        raise ValueError("Ham sonuç ve özet tablo aynı dosyaya yazılamaz.")
     return destinations
 
 
@@ -312,14 +320,10 @@ def save_benchmark_results(results, *, out, data_dir, meta, manifest, hashes,
         )
         # Aynı SHA kontrolü hem CLI hem notebook kaydında çalışır.
         summarize_results(staged_result, stage, verbose=False)
-        relative_files = [out.name, "timing_summary.csv", "metric_validity.csv",
-                          "summary_method_noise_snr.csv", "figures/boxplot_method_noise.png",
-                          "figures/line_method_snr.png", "benchmark_meta.json"]
-        for relative in relative_files:
-            destination = out.parent / relative
+        for destination in destinations:
             destination.parent.mkdir(parents=True, exist_ok=True)
             # Metadata en son değiştirilir; kesintide SHA kontrolü uyumsuzluğu yakalar.
-            publish_output(stage / relative, destination)
+            publish_output(stage / destination.relative_to(out.parent), destination)
     print(timing.to_string(index=False), flush=True)
     print(f"Kaydedildi: {out.resolve()}", flush=True)
     return results
@@ -354,7 +358,8 @@ def main(argv=None):
     """Komut satırı seçeneklerini okuyup benchmark sonuçlarını üret."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data" / "processed")
-    parser.add_argument("--out", type=Path, default=ROOT / "results" / "results.csv")
+    parser.add_argument("--out", type=Path, default=ROOT / "results" / "results.csv",
+                        help="Sonuç CSV dosyası. Depo içindeki hedefler results/ altında olmalı.")
     parser.add_argument("--methods", type=parse_methods, default=list(METHOD_NAMES))
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "results" / "dae.pt")
     parser.add_argument("--training-meta", type=Path, default=ROOT / "results" / "dae_training_meta.json")

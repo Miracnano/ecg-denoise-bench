@@ -15,7 +15,7 @@ import pandas as pd
 import torch
 from torch import nn
 
-from src.benchmark import (evaluate_pairs, metric_validity, parse_methods,
+from src.benchmark import (ROOT, evaluate_pairs, metric_validity, parse_methods,
                            file_hash, main, save_benchmark_results, load_dataset, publish_output)
 from src.model import DAEDenoiser, normalize
 from src.summarize import summarize_results
@@ -39,6 +39,15 @@ class BenchmarkTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return evaluate_pairs(self.test, self.clean, self.noisy, self.ref, 360,
                                   methods, **kwargs)
+
+    def test_cli_rejects_unsafe_output_paths_before_loading_data(self):
+        for path in (ROOT / "README.md", ROOT / "app.py", ROOT / "benchmark.csv",
+                     ROOT / "results" / "summary_method_noise_snr.csv",
+                     ROOT / "results" / "dae.pt"):
+            with self.subTest(path=path), patch("src.benchmark.load_dataset") as load:
+                with self.assertRaises(ValueError):
+                    main(["--out", str(path)])
+                load.assert_not_called()
 
     def test_all_methods_see_same_test_pairs_and_correct_targets(self):
         identity = lambda x, fs, ref: x
