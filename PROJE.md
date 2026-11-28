@@ -1,154 +1,140 @@
-# ECG Gürültü Giderme Karşılaştırma Ortamı (Staj Projesi)
+# ECG Gürültü Giderme Benchmark’ı
 
-**Süre:** 4 hafta
-**Çıktı:** Tek komutla çalışan bir repo, sonuç tablosu, figürler ve küçük bir Streamlit arayüzü
-**Mentor:** Ömer Yalçın (haftalık 30 dk kontrol toplantısı)
-
----
+Bu projede farklı gürültü türleri ve giriş SNR seviyeleri altında ECG gürültü giderme yöntemlerini ortak bir protokolle karşılaştırmayı hedefliyorum. Dört haftalık planım, veriyi incelemekle başlayıp karşılaştırma sonuçlarını ve tek segment üzerinde çalışan bir Streamlit arayüzünü yayımlamakla tamamlanıyor. Kurulum, kullanım ve kayıtlı sonuçlar depo kılavuzunda yer alıyor. [README](README.md)
 
 ## 1. Projenin amacı
 
-Elektrokardiyogram (ECG) sinyalleri ölçüm sırasında çeşitli gürültülerle bozulur: hastanın nefes alması, kas hareketleri, elektrotların oynaması, şebeke paraziti. Bu gürültüler kalp atımlarını (R tepelerini) tespit etmeyi ve kalp hızı değişkenliği (HRV) gibi analizleri zorlaştırır.
+Solunum, kas hareketi, elektrotların oynaması ve şebeke paraziti ECG kayıtlarını bozabilir. Bu bozulmalar R tepelerinin tespitini ve atım zamanlarına dayanan kalp hızı değişkenliği (HRV) gibi analizleri zorlaştırır.
 
-Bu projede şu soruya cevap arıyoruz:
+Bu çalışmada bant geçiren filtreyi, dalgacık tabanlı filtreyi, adaptif filtreyi ve küçük bir konvolüsyonel gürültü giderme otoenkoderini NeuroKit2’nin `ecg_clean` referansıyla karşılaştırmayı planlıyorum. Yöntemleri aynı test çiftleri üzerinde değerlendirerek hem dalga biçiminin temiz referansa yakınlığını hem de R tepesi tespitindeki değişimi ölçmek istiyorum.
 
-> Klasik gürültü giderme yöntemleri (bandpass filtre, wavelet, adaptif filtre) ve basit bir derin öğrenme modeli, farklı gürültü tipleri ve farklı gürültü seviyelerinde ne kadar iyi çalışıyor?
-
-Bunun için tekrar üretilebilir bir **benchmark ortamı** kuracaksın. Bu ortam ileride daha gelişmiş modelleri (diffusion, transformer) aynı koşullarda karşılaştırmak için kullanılacak. Yani yaptığın iş doğrudan araştırma projesine girecek.
-
-Bu proje bir web sitesi projesi değil; ama sonunda web deneyimini kullanabileceğin bir Streamlit arayüzü var.
-
----
+Kurmayı hedeflediğim ortam, benchmark’ı tek komutla çalıştırmalı ve sonuçları tablo ve grafik olarak sunmalı. Streamlit arayüzü, toplu sonuçların yanında tek bir segmenti incelemeyi sağlayacak. Ortak yöntem arayüzü gelecekte diffusion ve transformer gibi modelleri aynı koşullarda karşılaştırmak için de kullanılabilecek.
 
 ## 2. Veri seti
 
-Tüm veriler açık kaynak ve PhysioNet üzerinden ücretsiz indirilebilir. Hasta verisi izni gerekmez.
+Sinyal, anotasyon ve gürültü kayıtlarını PhysioNet üzerinden almayı planlıyorum. İşlenmiş verinin kaynakları, atıfları ve lisans bilgileri veri paketi belgesinde yer alıyor. [Veri paketi açıklaması](data/processed/README%28processed%29.md)
 
-### 2.1 MIT-BIH Arrhythmia Database (temiz sinyal kaynağı)
+### 2.1 MIT-BIH Arrhythmia Database
 
-- Link: https://physionet.org/content/mitdb/1.0.0/
-- 48 kayıt, her biri 30 dakika, 2 kanal (genelde MLII ve V1/V5)
-- Örnekleme frekansı: **360 Hz**
-- Birim: mV
-- Her kayıtta kardiyologların işaretlediği **atım anotasyonları** var (R tepesinin yeri ve atım tipi). Bunları R tepesi tespit doğruluğunu ölçmek için kullanacağız.
-- Bu projede kullanacağımız kayıtlar: `100, 101, 103, 105, 111, 113, 117, 119, 121, 123` (ilk kanal, MLII)
+- Temiz referans sinyal olarak 360 Hz’de örneklenmiş ve mV cinsinden saklanan ECG kayıtlarını kullanacağım. Veri setinde her biri 30 dakika süren 48 adet iki kanallı kayıt bulunuyor. Kanallar genellikle MLII ve V1 veya V5 derivasyonlarını içeriyor. [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/)
+- Çalışma için seçtiğim kayıtlar `100, 101, 103, 105, 111, 113, 117, 119, 121, 123`. Bu kayıtların ilk kanalı olan MLII’yi kullanacağım.
+- Kardiyologların işaretlediği atım konumları ve tipleri arasından atım konumlarını R tepesi tespiti için referans alacağım.
 
-### 2.2 MIT-BIH Noise Stress Test Database, NSTDB (gürültü kaynağı)
+### 2.2 MIT-BIH Noise Stress Test Database
 
-- Link: https://physionet.org/content/nstdb/1.0.0/
-- Gerçek ortamda kaydedilmiş üç gürültü kaydı, her biri 30 dakika, 2 kanal, 360 Hz:
-  - `bw` : **baseline wander**, nefes ve hareketten kaynaklanan yavaş taban hattı kayması (< 1 Hz)
-  - `ma` : **muscle artifact**, kas kasılmasından kaynaklanan EMG gürültüsü (geniş bant, patlamalı)
-  - `em` : **electrode motion**, elektrot hareketinden kaynaklanan gürültü (en zor tip, QRS'e benzeyebilir)
-- Bu gürültüleri temiz sinyale kontrollü miktarda ekleyerek "temiz / gürültülü" çiftler üreteceğiz.
+NSTDB, gerçek ortamda kaydedilmiş üç gürültü sinyali sağlıyor. Her kayıt 30 dakika, iki kanal ve 360 Hz örnekleme frekansına sahip. [MIT-BIH Noise Stress Test Database](https://physionet.org/content/nstdb/1.0.0/)
+
+| Kod | Gürültü türü | Özellik |
+| --- | --- | --- |
+| `bw` | Taban hattı kayması (*baseline wander*) | Solunum ve hareketle ilişkili yavaş kayma. Enerjisi 1 Hz’in altında yoğunlaşır. |
+| `ma` | Kas artefaktı (*muscle artifact*) | Kas kasılmalarıyla ilişkili, geniş bantlı ve aralıklı EMG gürültüsü. |
+| `em` | Elektrot hareketi (*electrode motion*) | Elektrot hareketinin oluşturduğu, biçimi QRS kompleksine benzeyebilen artefakt. |
+
+Bu gürültüleri belirlediğim SNR seviyelerinde ECG’ye ekleyerek temiz ve gürültülü sinyal çiftleri oluşturacağım.
 
 ### 2.3 Veri erişimi
 
-Python'da `wfdb` kütüphanesi ile tek satırda indirilir:
+Sinyalleri ve atım anotasyonlarını Python’da `wfdb` ile okuyacağım.
 
 ```python
 import wfdb
-rec = wfdb.rdrecord('100', pn_dir='mitdb')          # sinyal
-ann = wfdb.rdann('100', 'atr', pn_dir='mitdb')      # anotasyon
-bw  = wfdb.rdrecord('bw', pn_dir='nstdb')           # gürültü
+
+rec = wfdb.rdrecord('100', pn_dir='mitdb')          # ECG sinyali
+ann = wfdb.rdann('100', 'atr', pn_dir='mitdb')      # Atım anotasyonları
+bw = wfdb.rdrecord('bw', pn_dir='nstdb')           # Gürültü kaydı
 ```
 
----
+## 3. İlk hafta için temel kavramlar
 
-## 3. Temel kavramlar (ilk hafta okunacak)
+Uygulamaya geçmeden önce her kavramı ve bu projedeki karşılığını kısa bir paragrafla özetleyeceğim.
 
-Aşağıdaki kavramları anlamadan kodu yazma. Her birini kendi cümlelerinle bir paragrafta açıklayabilmelisin.
+| Kavram | Anlamı | Projedeki kullanımı |
+| --- | --- | --- |
+| Örnekleme frekansı (`fs`) | Saniyedeki örnek sayısı. Bu çalışmada 360 Hz. | Filtre tasarımı ve zaman aralığını örnek sayısına dönüştürme |
+| P–QRS–T dalgaları | Bir ECG atımındaki dalga ve kompleksler. R tepesi genellikle belirgindir. | R tepesini konumlandırma |
+| SNR (dB) | Sinyal gücünün gürültü gücüne oranının logaritmik ifadesi | Eklenecek gürültünün seviyesini belirleme |
+| Bant geçiren filtre | Belirli bir frekans aralığını geçiren filtre | 0,5–40 Hz bandpass karşılaştırması ve referans filtrelemesini yorumlama |
+| Dalgacık dönüşümü | Sinyali farklı ölçeklerde temsil eden dönüşüm | Dalgacık tabanlı gürültü giderme |
+| Adaptif filtre (LMS / NLMS) | Katsayılarını referans gürültü kanalına göre güncelleyen filtre | NLMS karşılaştırması |
+| Gürültü giderme otoenkoderi | Gürültülü girdiden temiz sinyali tahmin etmeyi öğrenen sinir ağı | Küçük 1D CNN modeli |
+| RMSE, PRD, korelasyon | Çıktının temiz referansla uyumunu ölçen metrikler | Yöntemlerin sonuç tablosu |
 
-| Kavram | Ne demek | Nerede kullanacaksın |
-|---|---|---|
-| Örnekleme frekansı (fs) | Saniyede kaç örnek alındığı (360 Hz) | Filtre tasarımı, saniyeyi örneğe çevirme |
-| P-QRS-T dalgaları | Bir kalp atımının bileşenleri, R tepesi en belirgin olan | R tepesi tespiti |
-| SNR (dB) | Sinyal gücünün gürültü gücüne oranı, logaritmik | Gürültü seviyesini kontrol etmek |
-| Bandpass filtre | Belirli frekans aralığını geçiren filtre (0.5 - 40 Hz) | Baseline 0 (ecg_clean) ve 1 |
-| Wavelet dönüşümü | Sinyali farklı ölçeklerde ayrıştırma | Baseline 2 |
-| Adaptif filtre (LMS / NLMS) | Referans gürültü kanalı kullanarak katsayılarını kendi güncelleyen filtre | Baseline 3 |
-| Denoising autoencoder | Gürültülü girdiden temiz çıktı üretmeyi öğrenen sinir ağı | Model 5 |
-| RMSE, PRD, korelasyon | Çıktının temiz sinyale ne kadar yakın olduğunu ölçen metrikler | Karşılaştırma tablosu |
+## 4. Dört haftalık çalışma planı
 
----
+### 1. hafta — Veriyi tanıma ve ilk referans deneyi
 
-## 4. Adım adım plan
+İlk iki–üç günü veri ve gürültü kayıtlarını anlamaya ayıracağım. ECG okuma ve R tepesi tespiti için hazır araçları kullanıp SNR hesabı ve gürültü ekleme adımlarına odaklanacağım.
 
-### Hafta 1: Veriyi tanı (ilk 2-3 gün) + ilk baseline
+1. Python ortamını `numpy`, `scipy`, `pandas`, `matplotlib`, `wfdb`, `PyWavelets`, `neurokit2`, `streamlit` ve `torch` ile hazırlamak.
+2. Veri hazırlama defterini baştan sona çalıştırmak ve hücrelerin amacını incelemek. Özellikle SNR hesabını ve gürültü ekleme adımlarını takip etmek. [Veri hazırlama notebook’u](notebooks/01_veri_hazirlama.ipynb)
+3. `bw`, `ma` ve `em` kayıtlarını ayrı ayrı çizmek. FFT veya Welch spektrumlarıyla enerjilerinin hangi frekanslarda toplandığını ve temiz ECG ile nerede örtüştüklerini not etmek.
+4. Temiz sinyale **6 dB** giriş SNR’sinde `ma` gürültüsü eklemek ve temiz sinyalle gürültülü girdiyi üst üste çizmek.
+5. `nk.ecg_clean` ile ilk gürültü giderme deneyini yapmak ve SNR iyileşmesini hesaplamak. Bu değer sonraki yöntemler için karşılaştırma referansı olacak.
 
-NeuroKit2'yi zaten kullandığın için ECG okuma ve R tepesi tespiti kısmını hızlı geçebilirsin; asıl vakti gürültüyü anlamaya ve ilk filtreye ayır.
+Kaynak koddan varsayılan `ecg_clean` yönteminin filtrelerini ve kesim frekanslarını inceleyeceğim. MIT-BIH atım sembollerini, örneğin normal atım için `N` ve erken ventriküler atım için `V` kodlarını, kısa notlarla özetleyeceğim.
 
-**Yapacakların**
-1. Python ortamını kur: `numpy scipy pandas matplotlib wfdb PyWavelets neurokit2 streamlit torch`
-2. `01_veri_hazirlama.ipynb` notebook'unu baştan sona çalıştır ve her hücreyi anla. Bildiğin yerleri (ecg_peaks vs.) atla, SNR ve gürültü ekleme bölümünde dur.
-3. Üç gürültü kaydını (bw, ma, em) ayrı ayrı çiz, frekans spektrumunda (FFT / Welch) incele. Temiz ECG spektrumuyla nerede çakıştıklarını yaz.
-4. Temiz sinyale 6 dB SNR ile `ma` gürültüsü ekle, öncesi ve sonrasını üst üste çiz.
-5. İlk baseline: `nk.ecg_clean` ile temizle, SNR iyileşmesini hesapla. Bu senin referans noktan; kendi yazacağın her yöntem bunu geçmeye çalışacak.
+**Hafta çıktısı** Sinyal ve spektrum grafikleri, kısa gözlem notları ve ilk `ecg_clean` SNR iyileşmesi değerleri.
 
-**Bakacakların**
-- `nk.ecg_clean` varsayılan yöntemde ne yapıyor? (kaynak koduna bak: hangi filtre, hangi kesim frekansı)
-- MIT-BIH anotasyon sembolleri ne anlama geliyor? (`N` normal atım, `V` ventriküler erken atım vs.)
-- `bw` gürültüsünün enerjisi hangi frekanslarda toplanıyor? `ma` ve `em` için aynı soru.
+### 2. hafta — Veri üretimi ve klasik yöntemler
 
-**Hafta sonu çıktısı:** Grafikler, kısa yorumlar ve `ecg_clean` ile ilk SNR iyileşme sayıları.
+Veri hazırlama adımını yeniden çalıştırılabilir bir betiğe taşımayı ve dört referans yöntemi aynı segment üzerinde karşılaştırmayı hedefliyorum.
 
-### Hafta 2: Veri üretici + klasik baseline'lar
+1. Notebook’taki veri oluşturma akışını `src/make_dataset.py` dosyasına taşımak. ECG kayıtlarını 10 saniyelik pencerelere ayırmak ve her pencereyi üç gürültü türü ile dört SNR seviyesinde (−6, 0, 6 ve 12 dB) eşlemek. Sabit bir rastgelelik tohumu kullanmak ve işlenmiş veri paketi için `.npy` dizilerini ve `manifest.csv` dosyasını hazırlamak. Benchmark’ın doğrulanmış veri paketi `data/processed/` altında yer alacak.
+2. Dört yöntemi `src/baselines.py` içinde ortak girdi ve çıktı yapısıyla hazırlamak.
 
-**Yapacakların**
-1. `01_veri_hazirlama.ipynb` içindeki veri üretim adımını `src/make_dataset.py` scriptine taşı. Script:
-   - 10 saniyelik pencereler kessin
-   - her pencereye 3 gürültü tipi x 4 SNR seviyesi (-6, 0, 6, 12 dB) gürültü eklesin
-   - sabit `seed` kullansın (tekrar üretilebilirlik)
-   - `data/processed/` altına `.npy` dosyaları ve `manifest.csv` yazsın
-2. Dört klasik baseline'ı `src/baselines.py` içine aynı imzayla yaz:
    ```python
-   def denoise_nk(x, fs): ...          # nk.ecg_clean sarmalayıcı, hazır kütüphane referansı
+   def denoise_nk(x, fs): ...          # NeuroKit2 referans yöntemi
    def denoise_bandpass(x, fs): ...
    def denoise_wavelet(x, fs): ...
    def denoise_nlms(x, fs, ref): ...
    ```
-3. Her yöntemi tek bir segment üzerinde dene, öncesi/sonrası grafiğini çiz.
 
-**Bakacakların**
-- Bandpass filtrede kesim frekansları neden 0.5 ve 40 Hz? 0.05 veya 100 yapınca ne değişiyor?
-- `filtfilt` ile `lfilter` arasındaki fark ne? (ipucu: faz gecikmesi)
-- Wavelet'te hangi dalgacık ailesi ECG'ye benziyor? (`db4`, `sym8` dene)
-- NLMS'de `mu` (adım büyüklüğü) büyüdükçe ne oluyor? Filtre uzunluğu `M` ne etkiler?
+3. Dört yöntemi aynı segment üzerinde çalıştırmak ve gürültü giderme öncesi ve sonrası sinyalleri grafikle karşılaştırmak.
 
-**Hafta sonu çıktısı:** Çalışan `make_dataset.py` ve `baselines.py`.
+**Filtre ayarları**
 
-### Hafta 3: Metrikler, model ve karşılaştırma
+- 0,5 ve 40 Hz kesimlerinin etkisi. Alt kesimi 0,05 Hz’ye veya üst kesimi 100 Hz’ye değiştirdiğimde sinyalde ne değişiyor?
+- `filtfilt` ile `lfilter` arasındaki fark. Tek yönlü filtrelemenin faz gecikmesi grafikte nasıl görünüyor?
+- `db4` ve `sym8` gibi dalgacık aileleri ECG yapısını ne ölçüde koruyor?
+- NLMS adım büyüklüğü `mu` ve filtre uzunluğu `M` çıktıyı nasıl etkiliyor?
 
-**Yapacakların**
-1. `src/metrics.py` içine metrikleri yaz (formüller bölüm 6'da).
-2. `02_modelleme.ipynb` notebook'unu çalıştır; küçük 1D CNN denoising autoencoder'ı eğit.
-3. `src/benchmark.py` yaz: tüm test segmentleri x tüm yöntemler döngüsü, sonuçları `results/results.csv` dosyasına yazsın, yöntem başına ortalama süreyi de kaydetsin.
-4. Sonuçları özetle: yöntem x gürültü tipi x SNR seviyesi tablosu, boxplot figürleri.
-5. R tepesi tespiti: gürültü giderme öncesi ve sonrası, `neurokit2` ile tespit edilen tepeleri MIT-BIH anotasyonuyla karşılaştır (sensitivity, PPV).
-6. `nk.ecg_peaks` için farklı `method` seçeneklerini (`neurokit`, `pantompkins1985`, `hamilton2002`) gürültülü sinyalde karşılaştır. Hangi dedektör gürültüye daha dayanıklı?
+**Hafta çıktısı** Çalışan `make_dataset.py` ve `baselines.py` dosyaları ile tek segment karşılaştırma grafikleri.
 
-**Bakacakların**
-- Hangi yöntem hangi gürültü tipinde iyi? `em` gürültüsünde hepsi neden zorlanıyor?
-- Kendi yazdığın yöntemler `nk.ecg_clean`'i geçiyor mu? Geçmiyorsa neden, geçiyorsa hangi gürültüde?
-- SNR düştükçe (örneğin -6 dB) sıralama değişiyor mu?
-- "SNR'ı en çok artıran yöntem" ile "R tepesini en iyi koruyan yöntem" aynı mı? Değilse neden?
-- Autoencoder eğitim setindeki kayıtlarda iyi, test kayıtlarında kötü mü? (overfitting)
+### 3. hafta — Model, metrikler ve yöntem karşılaştırması
 
-**Hafta sonu çıktısı:** `results.csv`, figürler, bir sayfalık yorum.
+Bu aşamada gürültü giderme yöntemlerini ortak ölçütlerle çalıştırıp dalga biçimi ve atım tespiti sonuçlarını birlikte yorumlayacağım.
 
-### Hafta 4: Arayüz, README, teslim
+1. Bölüm 6’daki formülleri `src/metrics.py` dosyasında ortak metrikler olarak uygulamak.
+2. Modelleme defterinde küçük bir 1D CNN gürültü giderme otoenkoderi eğitmek. [Modelleme notebook’u](notebooks/02_modelleme.ipynb)
+3. `src/benchmark.py` ile her yöntemi tüm test çiftlerinde çalıştırmak. Çift düzeyindeki ölçümleri `results/results.csv` dosyasına yazmak ve yöntem başına ortalama süreyi kaydetmek.
+4. Sonuçları yöntem, gürültü türü ve giriş SNR seviyesine göre özetlemek ve dağılımları kutu grafikleriyle göstermek.
+5. Gürültü giderme öncesinde ve sonrasında `neurokit2` ile bulunan R tepelerini MIT-BIH anotasyonlarıyla karşılaştırmak. Duyarlılık ve PPV değerlerini raporlamak.
+6. Aynı gürültülü segmentlerde `nk.ecg_peaks` için `neurokit`, `pantompkins1985` ve `hamilton2002` seçeneklerini karşılaştırmak. Her dedektörün gürültüye duyarlılığını değerlendirmek.
 
-**Yapacakların**
-1. `app.py` Streamlit uygulaması: kayıt, gürültü tipi, SNR ve yöntem seç; öncesi/sonrası grafik ve metrikler görünsün.
-2. `README.md`: kurulum, `make bench` ile tek komutla çalıştırma, klasör yapısı, sonuç tablosunun özeti.
-3. Kodu temizle: fonksiyon docstring'leri, gereksiz hücreler silinsin, `requirements.txt`.
-4. Son sunum: 10 dakikalık kısa anlatım (ne yaptın, ne buldun, ne zordu).
+**Sonuçların yorumu**
 
-**Hafta sonu çıktısı:** Teslim edilebilir repo.
+- Hangi yöntem hangi gürültü türünde öne çıkıyor? Elektrot hareketi artefaktını ayırmayı hangi özellikler zorlaştırıyor?
+- Yöntemler hangi koşullarda `nk.ecg_clean` referansını geçiyor? Referansın önde olduğu koşullarda sonuçlar nasıl açıklanabilir?
+- Giriş SNR’si düştüğünde, özellikle −6 dB’de, yöntem sıralaması değişiyor mu?
+- SNR iyileşmesinde öne çıkan yöntem R tepesi tespitinde de öne çıkıyor mu? İki ölçüm arasında hangi farklar var?
+- Otoenkoderin eğitim ve test kayıtlarındaki performansı ne kadar ayrışıyor? Bu fark aşırı uyum açısından nasıl yorumlanabilir?
 
----
+**Hafta çıktısı** `results.csv`, karşılaştırma grafikleri ve bir sayfalık sonuç değerlendirmesi.
+
+### 4. hafta — Streamlit arayüzü ve yayın hazırlığı
+
+Son hafta benchmark’ın kurulup çalıştırılabilmesine, tek segmentin incelenebilmesine ve deponun kendi başına anlaşılabilmesine odaklanacağım.
+
+1. `app.py` ile kayıt, gürültü türü, giriş SNR’si ve yöntem seçilebilen bir Streamlit arayüzü hazırlamak. Gürültü giderme öncesi ve sonrası sinyalleri metriklerle birlikte göstermek.
+2. `README.md` içinde kurulum adımlarını, `make bench` ile tek komutla çalıştırmayı, klasör yapısını ve ana sonuçları belgelemek.
+3. Fonksiyonların docstring’lerini gözden geçirmek, gereksiz notebook hücrelerini kaldırmak ve `requirements.txt` dosyasını düzenlemek.
+4. Yöntemleri, bulguları ve uygulama sırasında karşılaştığım zorlukları anlatan 10 dakikalık bir sunum hazırlamak.
+
+**Hafta çıktısı** Kurulum ve kullanım adımları belgelenmiş, GitHub’da paylaşılabilir bir depo.
 
 ## 5. Hedef klasör yapısı
+
+Bu ağaç, ilk sürüm için belirlediğim çekirdek yapıyı gösteriyor. Yayın kopyasındaki güncel dosya listesi ve kullanım adımları depo kılavuzunda yer alır. [README](README.md)
 
 ```
 ecg-denoise-bench/
@@ -174,80 +160,74 @@ ecg-denoise-bench/
 └── app.py                   (Streamlit)
 ```
 
----
+## 6. Metrik formülleri
 
-## 6. Metrik formülleri (herkes aynı formülü kullansın)
+Hesaplamalarda `c` temiz referansı, `y` gürültü giderilmiş çıktıyı, `n` gürültülü girdiyi ve `N` örnek sayısını ifade eder. Ana karşılaştırma ölçütü SNR iyileşmesidir.
 
-`c` temiz sinyal, `y` gürültü giderilmiş çıktı, `n` gürültülü girdi, `N` örnek sayısı.
+| Metrik | Formül |
+| --- | --- |
+| SNR (dB) | `SNR(c, y) = 10 * log10( sum(c^2) / sum((c - y)^2) )` |
+| SNR iyileşmesi | `SNR_imp = SNR(c, y) - SNR(c, n)` |
+| RMSE | `sqrt( mean((c - y)^2) )` |
+| Yüzde kök ortalama kare farkı (PRD, %) | `100 * sqrt( sum((c - y)^2) / sum(c^2) )` |
+| Pearson korelasyonu | `r(c, y)` |
 
-- **SNR (dB):** `SNR(c, y) = 10 * log10( sum(c^2) / sum((c - y)^2) )`
-- **SNR iyileşmesi:** `SNR_imp = SNR(c, y) - SNR(c, n)`   (asıl karşılaştırma metriği bu)
-- **RMSE:** `sqrt( mean((c - y)^2) )`
-- **PRD (%):** `100 * sqrt( sum((c - y)^2) / sum(c^2) )`   (yüzde kök ortalama kare fark, ECG literatüründe standart)
-- **Korelasyon:** Pearson `r(c, y)`
-- **R tepesi:** tespit edilen tepe, anotasyondaki tepeye ±50 ms (18 örnek) içindeyse doğru sayılır.
-  - Sensitivity = TP / (TP + FN), PPV = TP / (TP + FP)
+R tepesi değerlendirmesinde tespit edilen tepeyi referans anotasyonla ±50 ms (360 Hz’de 18 örnek) toleransla eşleştireceğim. Duyarlılık (*sensitivity*) `TP / (TP + FN)`, pozitif öngörü değeri (PPV) ise `TP / (TP + FP)` olarak hesaplanacak.
 
----
+## 7. Ortak fonksiyon arayüzü
 
-## 7. Fonksiyon arayüzü (değiştirme)
-
-Her gürültü giderme yöntemi şu imzaya uymalı; benchmark scripti bunlara güveniyor:
+Benchmark’ın bütün yöntemleri aynı şekilde çağırabilmesi için şu arayüzü kullanacağım.
 
 ```python
 def denoise_xxx(x: np.ndarray, fs: int, **kwargs) -> np.ndarray:
-    """x: (N,) float32 gürültülü segment. Döndürülen: (N,) aynı uzunlukta temizlenmiş sinyal."""
+    """(N,) biçimindeki float32 girdiden aynı uzunlukta temizlenmiş sinyal döndürür."""
 ```
 
-NLMS referans kanala ihtiyaç duyar; onun için `ref` kwarg'ı kullanılır. `denoise_nk` sadece `nk.ecg_clean(x, sampling_rate=fs)` çağırır; hazır kütüphaneyi de aynı tabloya koymak için var.
-
----
+NLMS, eşleşen gürültü referansını `ref` anahtar kelime argümanıyla alır. Referans yöntem `denoise_nk`, `nk.ecg_clean(x, sampling_rate=fs)` çağrısını ortak arayüze bağlar.
 
 ## 8. Okuma ve araştırma listesi
 
-### Zorunlu (Hafta 1)
-1. PhysioNet MIT-BIH sayfası ve NSTDB sayfası (bölüm 2'deki linkler). Özellikle NSTDB sayfasındaki "gürültü nasıl eklendi" açıklaması.
-2. Moody GB, Mark RG. *The impact of the MIT-BIH Arrhythmia Database.* IEEE Eng Med Biol Mag, 2001. (veri setinin hikayesi, kısa)
-3. Moody GB, Muldrow WE, Mark RG. *A noise stress test for arrhythmia detectors.* Computers in Cardiology, 1984. (NSTDB'nin orijinal makalesi)
-4. `wfdb` Python dokümantasyonu: https://wfdb.readthedocs.io
-5. `NeuroKit2` ECG bölümü: https://neurokit2.readthedocs.io  (özellikle `ecg_clean`, `ecg_peaks`)
+### İlk hafta — Veri ve araçlar
 
-### Yöntemler (Hafta 2-3)
-6. Chatterjee S, et al. *Review of noise removal techniques in ECG signals.* IET Signal Processing, 2020. (klasik yöntemlerin derli toplu özeti, önce bunu oku)
-7. Pan J, Tompkins WJ. *A real-time QRS detection algorithm.* IEEE Trans Biomed Eng, 1985. (R tepesi tespitinin klasiği)
-8. PyWavelets dokümantasyonu, "wavelet denoising" örneği: https://pywavelets.readthedocs.io
+1. MIT-BIH ve NSTDB veri setlerinin açıklamaları. NSTDB’deki gürültü ekleme protokolüne odaklanacağım. [MIT-BIH](https://physionet.org/content/mitdb/1.0.0/) · [NSTDB](https://physionet.org/content/nstdb/1.0.0/)
+2. Moody GB, Mark RG. *The impact of the MIT-BIH Arrhythmia Database.* IEEE Eng Med Biol Mag, 2001.
+3. Moody GB, Muldrow WE, Mark RG. *A noise stress test for arrhythmia detectors.* Computers in Cardiology, 1984.
+4. Sinyalleri ve anotasyonları okumak için [WFDB Python dokümantasyonu](https://wfdb.readthedocs.io/).
+5. `ecg_clean` ve `ecg_peaks` için [NeuroKit2 dokümantasyonu](https://neurokit2.readthedocs.io/).
+
+### İkinci ve üçüncü hafta — Yöntemler
+
+6. Chatterjee S, et al. *Review of noise removal techniques in ECG signals.* IET Signal Processing, 2020. Klasik yöntemlere genel bakış için başlangıç kaynağım.
+7. Pan J, Tompkins WJ. *A real-time QRS detection algorithm.* IEEE Trans Biomed Eng, 1985.
+8. Dalgacık tabanlı gürültü giderme örnekleri için [PyWavelets dokümantasyonu](https://pywavelets.readthedocs.io/).
 9. Xiong P, et al. *ECG signal enhancement based on improved denoising auto-encoder.* Engineering Applications of AI, 2016.
 10. Arsene CTC, Hankins R, Yin H. *Deep learning models for denoising ECG signals.* EUSIPCO, 2019.
 
-### İleri okuma (isteğe bağlı, bağlamı görmek için)
-11. Li H, et al. *DeScoD-ECG: Deep score-based diffusion model for ECG baseline wander and noise removal.* IEEE JBHI, 2023. (bu benchmark'ın ileride karşılaştıracağı model ailesi)
+### İleri okuma
+
+11. Li H, et al. *DeScoD-ECG: Deep score-based diffusion model for ECG baseline wander and noise removal.* IEEE JBHI, 2023. Gelecekte karşılaştırılabilecek model ailelerinden biri.
 12. Makowski D, et al. *NeuroKit2: A Python toolbox for neurophysiological signal processing.* Behavior Research Methods, 2021.
 
-### Araştıracakların (kısa notlar halinde yaz)
-- ECG literatüründe PRD neden RMSE'den daha çok kullanılıyor?
-- Adaptif filtrede "referans kanal" gerçek hayatta nereden gelir? (ipucu: ivmeölçer, ikinci elektrot)
-- Denoising autoencoder'da girdi normalizasyonu neden önemli? Segment bazlı mı, global mi?
-- Neden tren/test ayrımını segment bazında değil **kayıt bazında** yapıyoruz?
+### Araştırma notları için sorular
 
----
+- ECG literatüründe PRD’nin RMSE’ye göre daha sık tercih edilmesinin nedeni ne?
+- Adaptif filtre için referans kanal pratikte nasıl elde edilebilir? İvmeölçer veya ikinci elektrot hangi durumlarda kullanılabilir?
+- Otoenkoder girdisinde normalizasyon neyi değiştiriyor? Segment bazlı ve genel normalizasyonun etkileri nasıl karşılaştırılabilir?
+- Eğitim ve test ayrımını ECG kaydı bazında yapmak, segment bazında ayırmaya göre hangi veri kaçağı riskini azaltıyor?
 
-## 9. Kabul kriterleri
+## 9. Başarı ölçütleri
 
-Proje şu şartları sağlıyorsa tamamlanmış sayılır:
-
-- [ ] `git clone` sonrası `pip install -r requirements.txt` ve `make bench` ile sıfırdan sonuç üretiliyor
-- [ ] Seed sabit; iki ayrı çalıştırmada `results.csv` aynı çıkıyor
-- [ ] `ecg_clean` referansı + üç klasik yöntem + bir autoencoder aynı arayüzle çalışıyor
-- [ ] `results.csv` içinde her satırda: yöntem, gürültü tipi, SNR seviyesi, kayıt, segment, tüm metrikler, süre
-- [ ] En az iki figür: yöntem x gürültü tipi boxplot, SNR seviyesine göre çizgi grafik
-- [ ] R tepesi tespit tablosu (öncesi / sonrası)
-- [ ] Streamlit arayüzü çalışıyor
-- [ ] README okuyan biri ne yapıldığını ve nasıl çalıştırılacağını anlıyor
+- Temiz bir `git clone` sonrasında `pip install -r requirements.txt` ve `make bench` adımlarıyla benchmark sonuçları yeniden hesaplanabiliyor.
+- Sabit seed ile aynı veri, model ve ortam kullanıldığında iki bağımsız benchmark koşusunda yöntem ve test çifti eşleşmeleri ile metrik değerleri tekrarlanabiliyor. Çalışma süreleri her koşuda ölçülüyor.
+- `ecg_clean` referansı, üç klasik filtre ve otoenkoder ortak arayüzle çalışıyor.
+- `results.csv` her satırda yöntemi, gürültü türünü, SNR seviyesini, kaydı, segmenti, dalga biçimi metriklerini ve çalışma süresini içeriyor.
+- Sonuçlar en az iki grafikle sunuluyor. Kutu grafiği yöntemleri gürültü türüne göre, çizgi grafiği ise giriş SNR seviyesine göre karşılaştırıyor.
+- R tepesi tespit tablosu, gürültü giderme öncesi ve sonrası sonuçları gösteriyor.
+- Streamlit arayüzünden tek bir segmentin sinyalleri ve metrikleri incelenebiliyor.
+- README, projenin amacını ve çalıştırma adımlarını projeye ilk kez bakan bir okuyucuya açıklıyor.
 
 ## 10. Kapsam dışı
 
-- Diffusion, transformer, Mamba tabanlı modeller (araştırma tarafında ayrıca yapılacak)
-- Gerçek zamanlı / gömülü çalışma
+- Diffusion, transformer ve Mamba tabanlı yöntemlerin uygulanması
+- Gerçek zamanlı veya gömülü sistemlerde çalışma
 - Yeni veri toplama
-
-Bir şey takılırsa yarım gün uğraş, sonra sor. Takılmak normal, iki gün sessiz kalmak değil.

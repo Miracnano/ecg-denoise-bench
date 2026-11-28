@@ -1,125 +1,145 @@
-# ECG Denoising Benchmark Project Plan
+# ECG Denoising Benchmark
 
-[English README](README.en.md) · [Türkçe proje planı](PROJE.md)
-
-**Duration** 4 weeks  
-**Deliverable** A repository with one-command execution, a results table, figures and a small Streamlit viewer  
-**Mentor** Ömer Yalçın, with a 30-minute weekly check-in
+I want to compare ECG denoising methods under a shared protocol across different types of noise and input SNR levels. My four-week plan starts with exploring the recordings and ends with publishing the results and a Streamlit viewer for individual segments. The repository guide covers setup, usage and the recorded results. [README](README.en.md) · [Türkçe proje planı](PROJE.md)
 
 ## 1. Project goal
 
-Breathing, muscle activity, electrode motion and mains interference can distort ECG recordings. These artifacts make R peaks harder to detect and can affect analyses based on beat timing, including heart-rate variability (HRV).
+Breathing, muscle activity, electrode motion and power-line interference can distort ECG recordings. These artifacts make R peaks harder to detect and complicate analyses that depend on beat timing, including heart rate variability (HRV).
 
-> How well do classical denoising methods and a small neural network perform across different types and levels of ECG noise?
+I plan to compare bandpass, wavelet and adaptive filters and a small convolutional denoising autoencoder against the NeuroKit2 `ecg_clean` reference. I will run each method on the same test pairs and measure both agreement with the clean waveform and changes in R-peak detection.
 
-Build a reproducible benchmark for bandpass filtering, wavelet thresholding, adaptive filtering and a small autoencoder. The same interface will support later research comparisons with models such as transformers and diffusion models. A Streamlit viewer will display individual examples and their scores.
+The benchmark should run with a single command and report its results in tables and figures. The Streamlit viewer will let me inspect individual segments alongside the aggregate results. The common method interface will also support future comparisons with diffusion and transformer models under the same conditions.
 
-## 2. Dataset
+## 2. Datasets
 
-The benchmark uses open PhysioNet recordings. See the [processed dataset attribution](data/processed/README%28processed%29.en.md) for source and license details.
+I will use PhysioNet for the ECG recordings, beat annotations and noise signals. The data package documentation identifies the sources, citations and license. [Processed dataset documentation](data/processed/README%28processed%29.en.md)
 
 ### 2.1 MIT-BIH Arrhythmia Database
 
-The [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/) is the clean-signal source. It contains 48 half-hour, two-channel recordings at **360 Hz**, with signals in mV. Leads commonly include MLII and a chest lead. Beat annotations provide locations and beat types. The project uses their locations as a reference for R-peak detection.
-
-Use the first channel (MLII) of records `100, 101, 103, 105, 111, 113, 117, 119, 121, 123`.
+- The clean ECG source contains 48 two-channel, 30-minute recordings sampled at **360 Hz** and expressed in mV. The leads commonly include MLII and either V1 or V5. [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/)
+- I selected records `100, 101, 103, 105, 111, 113, 117, 119, 121, 123`. I will use the first channel (MLII).
+- The annotations mark beat locations and types. I will use the annotated locations as my reference for R-peak detection.
 
 ### 2.2 MIT-BIH Noise Stress Test Database
 
-The [MIT-BIH Noise Stress Test Database](https://physionet.org/content/nstdb/1.0.0/) (NSTDB) supplies three half-hour noise recordings. Each has two channels at 360 Hz.
+NSTDB provides three noise recordings collected under real-world conditions. Each is 30 minutes long and has two channels sampled at 360 Hz. [MIT-BIH Noise Stress Test Database](https://physionet.org/content/nstdb/1.0.0/)
 
-- `bw` is baseline wander, a slow shift associated with breathing or motion, concentrated below 1 Hz.
-- `ma` is muscle artifact, intermittent broadband EMG interference.
-- `em` is electrode motion artifact. Its waveform can resemble QRS events, making separation difficult.
+| Code | Noise type | Characteristics |
+| --- | --- | --- |
+| `bw` | Baseline wander | Slow drift associated with breathing and movement. Its energy is concentrated below 1 Hz. |
+| `ma` | Muscle artifact | Intermittent, broadband EMG interference associated with muscle contractions. |
+| `em` | Electrode motion | An artifact produced by electrode movement that can resemble a QRS complex. |
 
-Add these noise signals to clean ECG at controlled intensities. Save the resulting clean/noisy pairs.
+I will add these noise signals at controlled SNR levels to create paired clean and noisy ECG windows.
 
-### 2.3 Read the data
+### 2.3 Data access
+
+I will read the signals and beat annotations with `wfdb` in Python.
 
 ~~~python
 import wfdb
 
-rec = wfdb.rdrecord('100', pn_dir='mitdb')      # ECG signal
-ann = wfdb.rdann('100', 'atr', pn_dir='mitdb')  # Beat annotations
-bw = wfdb.rdrecord('bw', pn_dir='nstdb')       # Noise signal
+rec = wfdb.rdrecord('100', pn_dir='mitdb')         # ECG signal
+ann = wfdb.rdann('100', 'atr', pn_dir='mitdb')     # Beat annotations
+bw = wfdb.rdrecord('bw', pn_dir='nstdb')          # Noise recording
 ~~~
 
-## 3. Concepts for Week 1
+## 3. Concepts for the first week
 
-Be prepared to explain each concept in a paragraph before using it in the implementation.
+Before implementation, I will write a short paragraph on each concept and how it applies to the project.
 
 | Concept | Meaning | Project use |
 | --- | --- | --- |
-| Sampling rate (fs) | Samples per second, 360 Hz here | Choose filters and convert seconds to samples |
-| P–QRS–T waves | Beat components, with the R peak typically prominent | Check R-peak detection |
-| SNR (dB) | Log ratio of signal power to noise power | Control noise intensity |
-| Bandpass filter | Passes a frequency band, 0.5-40 Hz in the project filter | Filtering baselines, alongside ecg_clean |
-| Wavelet transform | Represents a signal at different times and scales | Baseline 2 |
-| Adaptive filter (LMS or NLMS) | Updates its coefficients from a noise reference | Baseline 3 |
-| Denoising autoencoder | Learns the clean output from noisy inputs | Model 5 |
-| RMSE, PRD and correlation | Ways to compare an output with the clean target | Results table |
+| Sampling frequency (`fs`) | Samples per second. The recordings use 360 Hz. | Filter design and conversion from time to samples |
+| P–QRS–T waves | The waves and complexes in an ECG beat. The R peak is typically prominent. | Locating R peaks |
+| SNR (dB) | The logarithmic ratio of signal power to noise power | Setting the added noise level |
+| Bandpass filter | A filter that passes a selected frequency range | Comparing the 0.5–40 Hz filter and interpreting the reference filtering |
+| Wavelet transform | A representation of a signal at different scales | Wavelet-based denoising |
+| Adaptive filter (LMS / NLMS) | A filter that updates its coefficients using a noise reference | Evaluating NLMS |
+| Denoising autoencoder | A neural network trained to estimate a clean signal from a noisy input | The small 1D CNN model |
+| RMSE, PRD and correlation | Measures of agreement between the output and the clean reference | Comparing methods in the results table |
 
-## 4. Weekly plan
+## 4. Four-week roadmap
 
-### Week 1 Prepare the data and run the first baseline
+### Week 1 — Explore the data and establish the reference
 
-1. Install `numpy scipy pandas matplotlib wfdb PyWavelets neurokit2 streamlit torch` as part of the project environment.
-2. Read and run the [data-preparation notebook](notebooks/01_veri_hazirlama.en.ipynb). Focus on SNR and adding noise.
-3. Plot BW, MA and EM separately and examine their FFT or Welch spectra against clean ECG.
-4. Add MA at 6 dB input SNR. Overlay the noisy and clean signals.
-5. Use `nk.ecg_clean` and calculate the first SNR improvement for comparison.
+I will spend the first two to three days exploring the ECG and noise recordings. Existing tools will handle ECG loading and R-peak detection so I can focus on SNR and noise injection.
 
-Inspect the installed `ecg_clean` implementation and its filter cutoffs. Read the MIT-BIH annotation symbols, including `N` for normal beats and `V` for premature ventricular beats. Describe where the energy of each noise recording is concentrated.
+1. Set up Python with `numpy`, `scipy`, `pandas`, `matplotlib`, `wfdb`, `PyWavelets`, `neurokit2`, `streamlit` and `torch`.
+2. Run the data preparation notebook from start to finish and review each cell, especially SNR calculation and noise injection. [Data preparation notebook](notebooks/01_veri_hazirlama.en.ipynb)
+3. Plot `bw`, `ma` and `em` separately. Use FFT or Welch spectra to locate the energy of each noise signal and its overlap with clean ECG.
+4. Add `ma` noise at **6 dB** input SNR and overlay the clean signal and noisy input.
+5. Run `nk.ecg_clean` and calculate the first SNR improvement as the reference for the other methods.
 
-**Deliverable** Plots, short observations and the first `ecg_clean` scores.
+I will inspect the default `ecg_clean` implementation to identify its filters and cutoff frequencies. I will also summarize the MIT-BIH beat symbols, including `N` for a normal beat and `V` for a premature ventricular beat.
 
-### Week 2 Generate data and implement the classical baselines
+**Week output** Signal and spectrum plots, short observations and the first `ecg_clean` SNR improvement values.
 
-1. Put segment and pair creation in `src/make_dataset.py`. Cut 10-second windows, add three noise types at −6, 0, 6 and 12 dB, use a fixed seed and save the arrays and manifest. The benchmark reads its verified package from `data/processed/`.
-2. Expose the four methods in `src/baselines.py` through the shared interface.
-   
+### Week 2 — Generate the data and implement the classical methods
+
+My goal is to move data preparation into a repeatable script and compare all four baseline methods on the same segment.
+
+1. Move the notebook’s data generation logic to `src/make_dataset.py`. Cut 10-second windows and pair each with three noise types at four SNR levels (−6, 0, 6 and 12 dB). Use a fixed seed and prepare the `.npy` arrays and `manifest.csv`. The verified data package used by the benchmark will live under `data/processed/`.
+2. Implement the four methods in `src/baselines.py` with a shared input and output convention.
+
    ~~~python
-   def denoise_nk(x, fs): ...  # NeuroKit2 library reference
+   def denoise_nk(x, fs): ...          # NeuroKit2 reference method
    def denoise_bandpass(x, fs): ...
    def denoise_wavelet(x, fs): ...
    def denoise_nlms(x, fs, ref): ...
    ~~~
-3. Try all four on one segment and plot the input and each output.
 
-Compare the 0.5 and 40 Hz cutoffs with 0.05 and 100 Hz alternatives. Check the phase and waveform differences between one-way and forward-backward filters. Compare wavelet families such as `db4` and `sym8`. Examine how NLMS responds to step size `mu` and filter length `M`. The [Week 2 notebook](notebooks/hafta2_baseline_inceleme.en.ipynb) documents the single-segment trials.
+3. Run the four methods on one segment and plot the waveforms before and after denoising.
 
-**Deliverable** Working `make_dataset.py` and `baselines.py`.
+**Filter settings**
 
-### Week 3 Train and compare methods
+- How do the 0.5 and 40 Hz bandpass cutoffs affect the signal? What changes when I lower the bottom cutoff to 0.05 Hz or raise the top cutoff to 100 Hz?
+- How do `filtfilt` and `lfilter` differ? How does the phase delay of one-way filtering appear in the plot?
+- How well do wavelet families such as `db4` and `sym8` preserve the ECG waveform?
+- How do the NLMS step size `mu` and filter length `M` affect the output?
 
-1. Implement the common metrics in `src/metrics.py` using §6.
-2. Run the [modeling notebook](notebooks/02_modelleme.en.ipynb) and train a small 1D denoising autoencoder.
-3. Implement `src/benchmark.py` to run every method on all test pairs and save per-pair results and mean call times.
-4. Summarize by method, noise type and SNR and draw distribution plots.
-5. Compare `neurokit2` R peaks against MIT-BIH annotations before and after denoising. Report sensitivity and PPV.
-6. Compare the `neurokit`, `pantompkins1985` and `hamilton2002` detector options on the same noisy signals.
+**Week output** Working `make_dataset.py` and `baselines.py` files and single-segment comparison plots.
 
-Discuss which methods lead in each noise type, which exceed the reference, why EM is difficult, how rankings change at −6 dB, how R-peak results relate to SNR and how train and test autoencoder results differ.
+### Week 3 — Train the model and compare methods
 
-**Deliverable** `results.csv`, figures and a short interpretation.
+I will evaluate all methods with shared metrics and interpret waveform quality alongside beat detection.
 
-### Week 4 Prepare the viewer and repository
+1. Implement the formulas from section 6 in `src/metrics.py`.
+2. Train a small 1D convolutional denoising autoencoder. [Modeling notebook](notebooks/02_modelleme.en.ipynb)
+3. Run every method on all test pairs through `src/benchmark.py`. Save per-pair results to `results/results.csv` and record the average runtime per method.
+4. Summarize results by method, noise type and input SNR, and show distributions in box plots.
+5. Compare the R peaks detected by `neurokit2` before and after denoising with the MIT-BIH annotations. Report sensitivity and PPV.
+6. Compare the `neurokit`, `pantompkins1985` and `hamilton2002` options for `nk.ecg_peaks` on the same noisy segments to assess sensitivity to noise.
 
-1. Build `app.py` with record, noise, SNR and method selections and before/after waveforms and metrics.
-2. Document setup, `make bench`, the directory layout and results in the README.
-3. Include function docstrings and `requirements.txt`. Remove unused notebook cells.
-4. Prepare a 10-minute presentation on the work, findings and challenges.
+**Interpreting the results**
 
-**Deliverable** A repository ready to share.
+- Which methods lead for each noise type? What features make electrode motion artifact difficult to separate?
+- Under which conditions do the methods outperform `nk.ecg_clean`? What explains the conditions where the reference leads?
+- Does the ranking change as input SNR decreases, particularly at −6 dB?
+- Does the method with the highest SNR improvement also lead in R-peak detection? What accounts for differences between the two measures?
+- How large is the difference between autoencoder performance on the training and test records? What does this gap suggest about overfitting?
+
+**Week output** `results.csv`, comparison figures and a one-page interpretation.
+
+### Week 4 — Build the viewer and prepare the repository
+
+In the final week I will focus on making the benchmark easy to run, individual segments easy to inspect and the repository clear to a new reader.
+
+1. Build the Streamlit viewer in `app.py` with controls for the record, noise type, input SNR and method. Show waveforms and metrics before and after denoising.
+2. Document setup, the single-command `make bench` workflow, the directory layout and key results in `README.md`.
+3. Review function docstrings, remove unused notebook cells and maintain `requirements.txt`.
+4. Prepare a 10-minute presentation covering the methods, findings and practical challenges.
+
+**Week output** A repository ready to share on GitHub with setup and usage documented.
 
 ## 5. Planned directory structure
 
-The tree reflects the original project plan. The [English README](README.en.md) lists the delivered notebooks, additional reports and language versions.
+The tree shows the core structure I planned for the first version. The repository guide describes the current layout and how to run it. [README](README.en.md)
 
 ~~~text
 ecg-denoise-bench/
 ├── README.md
-├── PROJE.md
+├── PROJE.md                 (Turkish roadmap)
 ├── requirements.txt
 ├── Makefile                 (make data / make bench / make app)
 ├── data/
@@ -142,63 +162,72 @@ ecg-denoise-bench/
 
 ## 6. Metric definitions
 
-Let `c` be the clean signal, `y` the denoised output, `n` the noisy input and `N` the number of samples.
+Let `c` be the clean reference, `y` the denoised output, `n` the noisy input and `N` the sample count. SNR improvement is my main comparison metric.
 
-- **SNR (dB)** `10 * log10(sum(c^2) / sum((c - y)^2))`
-- **SNR improvement** `SNR(c, y) - SNR(c, n)`, the primary comparison metric.
-- **RMSE** `sqrt(mean((c - y)^2))` in mV.
-- **PRD (%)** `100 * sqrt(sum((c - y)^2) / sum(c^2))`, the percent root-mean-square difference relative to the target.
-- **Correlation** Pearson `r(c, y)`.
-- **R peaks** Count one-to-one matches within ±50 ms (18 samples). Sensitivity is `TP / (TP + FN)` and PPV is `TP / (TP + FP)`.
+| Metric | Formula |
+| --- | --- |
+| SNR (dB) | `SNR(c, y) = 10 * log10( sum(c^2) / sum((c - y)^2) )` |
+| SNR improvement | `SNR_imp = SNR(c, y) - SNR(c, n)` |
+| RMSE | `sqrt( mean((c - y)^2) )` |
+| Percentage root mean square difference (PRD, %) | `100 * sqrt( sum((c - y)^2) / sum(c^2) )` |
+| Pearson correlation | `r(c, y)` |
 
-## 7. Denoising interface
+I will match each detected R peak to a reference annotation within ±50 ms (18 samples at 360 Hz). Sensitivity is `TP / (TP + FN)` and positive predictive value (PPV) is `TP / (TP + FP)`.
 
-The benchmark calls all methods through this interface:
+## 7. Common method interface
+
+I will use a shared interface so the benchmark can call each method in the same way.
 
 ~~~python
 def denoise_xxx(x: np.ndarray, fs: int, **kwargs) -> np.ndarray:
-    """Return a denoised array of the same length as the input float32 segment."""
+    """Denoise a float32 input of shape (N,) and return a signal of the same length."""
 ~~~
 
-NLMS takes the reference through `ref`. The library reference `denoise_nk` calls `nk.ecg_clean(x, sampling_rate=fs)`.
+NLMS receives the corresponding noise reference through the `ref` keyword argument. The `denoise_nk` adapter exposes `nk.ecg_clean(x, sampling_rate=fs)` through the common interface.
 
 ## 8. Reading and research
 
-### Week 1
+### Week 1 — Data and tools
 
-1. PhysioNet's MIT-BIH and NSTDB pages in §2, especially the description of noise addition.
-2. Moody GB and Mark RG. *The impact of the MIT-BIH Arrhythmia Database.* IEEE Engineering in Medicine and Biology Magazine, 2001.
+1. Dataset descriptions, with particular attention to the NSTDB noise injection protocol. [MIT-BIH](https://physionet.org/content/mitdb/1.0.0/) · [NSTDB](https://physionet.org/content/nstdb/1.0.0/)
+2. Moody GB and Mark RG. *The impact of the MIT-BIH Arrhythmia Database.* IEEE Eng Med Biol Mag, 2001.
 3. Moody GB, Muldrow WE and Mark RG. *A noise stress test for arrhythmia detectors.* Computers in Cardiology, 1984.
-4. [WFDB Python documentation](https://wfdb.readthedocs.io).
-5. [NeuroKit2 documentation](https://neurokit2.readthedocs.io), especially `ecg_clean` and `ecg_peaks`.
+4. Signal and annotation readers. [WFDB Python documentation](https://wfdb.readthedocs.io/)
+5. The `ecg_clean` and `ecg_peaks` methods. [NeuroKit2 documentation](https://neurokit2.readthedocs.io/)
 
-### Weeks 2 and 3
+### Weeks 2 and 3 — Methods
 
-6. Chatterjee S et al. *Review of noise removal techniques in ECG signals.* IET Signal Processing, 2020.
+6. Chatterjee S et al. *Review of noise removal techniques in ECG signals.* IET Signal Processing, 2020. My starting point for the classical methods.
 7. Pan J and Tompkins WJ. *A real-time QRS detection algorithm.* IEEE Transactions on Biomedical Engineering, 1985.
-8. [PyWavelets documentation](https://pywavelets.readthedocs.io) and its wavelet denoising examples.
+8. Wavelet denoising examples. [PyWavelets documentation](https://pywavelets.readthedocs.io/)
 9. Xiong P et al. *ECG signal enhancement based on improved denoising auto-encoder.* Engineering Applications of Artificial Intelligence, 2016.
 10. Arsene CTC, Hankins R and Yin H. *Deep learning models for denoising ECG signals.* EUSIPCO, 2019.
 
 ### Further reading
 
-11. Li H et al. *DeScoD-ECG: Deep score-based diffusion model for ECG baseline wander and noise removal.* IEEE Journal of Biomedical and Health Informatics, 2023.
+11. Li H et al. *DeScoD-ECG: Deep score-based diffusion model for ECG baseline wander and noise removal.* IEEE Journal of Biomedical and Health Informatics, 2023. An example of a model family for future comparisons.
 12. Makowski D et al. *NeuroKit2: A Python toolbox for neurophysiological signal processing.* Behavior Research Methods, 2021.
 
-Write notes on the use of PRD in ECG research, physical sources of a noise reference, segment-wise versus global input normalization, and why the split uses whole records.
+### Questions for my research notes
 
-## 9. Acceptance criteria
+- Why is PRD used more often than RMSE in the ECG literature?
+- How can I obtain a noise reference for adaptive filtering in practice? When would an accelerometer or a second electrode be useful?
+- What does input normalization change for a denoising autoencoder? How do per-segment and global normalization compare?
+- What risk of leakage does splitting by ECG record reduce compared with splitting by segment?
 
-- [ ] A clean clone can install dependencies and reproduce the benchmark with `make bench`.
-- [ ] A fixed seed gives identical comparison fields across two runs. Timing measurements can vary.
-- [ ] The NeuroKit2 reference, three classical methods and one autoencoder share an interface.
-- [ ] Result rows include method, noise, SNR, record, segment, metrics and timing.
-- [ ] A distribution plot by noise and a line plot by input SNR are included.
-- [ ] Before/after R-peak results are included.
-- [ ] The Streamlit viewer works.
-- [ ] The README explains the project and how to run it.
+## 9. Success criteria
 
-## 10. Scope
+- A clean `git clone` can reproduce the benchmark results with `pip install -r requirements.txt` and `make bench`.
+- With a fixed seed and the same data, model and environment, two independent benchmark runs reproduce the method and test-pair matches and metric values. Runtimes are measured in each run.
+- The `ecg_clean` reference, three classical filters and the autoencoder use a common interface.
+- Each row in `results.csv` includes the method, noise type, SNR level, record, segment, waveform metrics and runtime.
+- At least two figures present the results. A box plot compares methods by noise type and a line plot compares results across input SNR levels.
+- The R-peak table shows results before and after denoising.
+- The Streamlit viewer displays the waveforms and metrics for an individual segment.
+- The README explains the project and how to run it to a new reader.
 
-Diffusion, transformer and Mamba models are future research. Embedded or real-time operation and collecting new recordings are outside this project. Use weekly check-ins to raise blockers after initial investigation.
+## 10. Out of scope
 
+- Implementing diffusion, transformer and Mamba-based methods
+- Real-time or embedded operation
+- Collecting new recordings
