@@ -1,6 +1,7 @@
 """Notebook'taki Welch bant hesabını bilinen frekanslarla doğrula."""
 
 import ast
+import hashlib
 import json
 from pathlib import Path
 import unittest
@@ -48,6 +49,19 @@ class NoisePSDTests(unittest.TestCase):
             with self.subTest(shape=signal.shape):
                 with self.assertRaises(ValueError):
                     self.estimate(signal)
+
+    def test_noise_report_editions_and_original_outputs_match_their_hashes(self):
+        results = Path(__file__).resolve().parents[1] / "results"
+        meta = json.loads((results / "noise_analysis_meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(meta["published_report_sha256"]),
+                         {"noise_type_analysis.md", "noise_type_analysis.en.md"})
+        original_report = "reports/noise_type_analysis.2026-10-27.md"
+        self.assertEqual(meta["output_sha256"][original_report],
+                         "45c0050f463ffef5dc022da97b7b6b3b7b0c6dd76cedb4ec1cfc4cf1578f0d98")
+        for group in ("output_sha256", "published_report_sha256"):
+            for name, expected in meta[group].items():
+                with self.subTest(name=name):
+                    self.assertEqual(hashlib.sha256((results / name).read_bytes()).hexdigest(), expected)
 
     def test_plot_cell_uses_calculated_psd_instead_of_a_png(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "02_modelleme.ipynb"

@@ -32,7 +32,7 @@ Run a new comparison in a separate directory:
 make bench PYTHON=.venv/Scripts/python.exe BENCH_OUT=results/deneme/results.csv
 ~~~
 
-For an active Python environment, you can omit `PYTHON=.venv/Scripts/python.exe`. The equivalent module entry point is `python -B -m src.benchmark --out results/deneme/results.csv`. The default `make bench` target uses `results/results.csv` and refreshes the waveform benchmark files at that destination. The R-peak CSVs are updated by their own evaluation steps.
+For an active Python environment, you can omit `PYTHON=.venv/Scripts/python.exe`. The equivalent module entry point is `python -B -m src.benchmark --out results/deneme/results.csv`. The default `make bench` target uses `results/results.csv` and refreshes the waveform benchmark files at that destination. Use the filename `results.csv` for every in-repository benchmark and a separate directory for each run so that its metadata, figures and summaries stay together. The R-peak CSVs are updated by their own evaluation steps.
 
 The five-method benchmark needs the following files:
 
@@ -107,7 +107,7 @@ Each noise column gives **mean SNR improvement in dB across 240 test pairs**. Me
 | `nlms` | 0.27 | −1.63 | −2.43 | 48.34 |
 | `dae` | 3.79 | **3.72** | **2.99** | 6.05 |
 
-Bandpass leads BW. DAE leads the aggregate MA and EM results. The ranking also changes with input level. On MA, bandpass leads at 6 and 12 dB, and DAE leads at −6 and 0 dB. EM overlaps the ECG's frequency range. The [English noise analysis](results/noise_type_analysis.en.md) relates this overlap to the observations in the separate 27 October 2026 run and documents the archived input hash.
+Bandpass leads BW. DAE leads the aggregate MA and EM results. The ranking also changes with input level. On MA, bandpass leads at 6 and 12 dB, and DAE leads at −6 and 0 dB. EM overlaps the ECG's frequency range. The [English noise analysis](results/noise_type_analysis.en.md) relates this overlap to the observations in the separate 27 October 2026 run. The [original report](results/reports/noise_type_analysis.2026-10-27.md), two noise tables and the spectrum figure match `output_sha256` in the [analysis metadata](results/noise_analysis_meta.json). The `published_report_sha256` field identifies the edited Turkish and English editions. The historical input CSV is identified by `results_sha256`. The published main benchmark CSV comes from a different run.
 
 Mean SNR improvement over all conditions is 3.58 dB for bandpass and 3.50 dB for DAE. The DAE leads both aggregate R-peak metrics (95.35% sensitivity and 89.88% PPV versus 91.97% and 84.65% for bandpass). Its train-to-test mean SNR improvement falls from 5.48 to 3.50 dB. That generalization gap is consistent with overfitting and may also reflect differences between ECG records and the shared noise sources.
 
@@ -118,7 +118,7 @@ Mean SNR improvement over all conditions is 3.58 dB for bandpass and 3.50 dB for
 Treat generation and training as a new experiment. The delivered inputs are sufficient to reproduce the benchmark with the saved checkpoint.
 
 1. With PhysioNet access, run `make data`. Its default destination is `data/processed_candidate/`. [MIT-BIH](https://physionet.org/content/mitdb/1.0.0/) · [NSTDB](https://physionet.org/content/nstdb/1.0.0/)
-2. Use a separate working copy for a new dataset/model pairing, preferably with the archived assets kept intact. Use the six generated dataset files together. The original noise-window endpoint rule remains `last_noise_start_inclusive=false`.
+2. Use a separate working copy for a new dataset/model pairing, preferably with the archived assets kept intact. Use the six generated dataset files together. A change in manifest line endings or decimal serialization can change the package identity even if the signal arrays match. The released checkpoint requires the exact recorded package. The original noise-window endpoint rule remains `last_noise_start_inclusive=false`.
 3. Run the [English modeling notebook](notebooks/02_modelleme.en.ipynb) through section 5. Its new checkpoint, history and metadata are written to `results/deneme/english_modeling/`. Follow with the benchmark section to evaluate that matching pair. For the CLI, pass the new checkpoint and metadata explicitly using `--checkpoint` and `--training-meta` through `BENCH_ARGS`. Check available options with `python -B -m src.benchmark --help`.
 4. Update the interpretation when reporting any newly measured results. R-peak summaries and archived noise analysis are tied to their own recorded data and runs.
 
@@ -145,6 +145,10 @@ make bench PYTHON=.venv/Scripts/python.exe BENCH_OUT=results/deneme/run_2/result
 ~~~
 
 Without Make, run `python -B -m unittest discover -s tests -v`.
+
+The initial project brief called for producing results from scratch. In the [current release plan](PROJE.en.md), the one-command step recomputes the waveform benchmark from the supplied dataset and checkpoint. Data generation, training and R-peak evaluation are separate steps.
+
+In §§9.5–9.6 of the modeling notebook, CPU convolution kernels can produce small differences in float32 DAE inference. Across 720 pairs, the largest SNR difference measured with two alternative CPU execution paths was 0.00000081 dB. A Linux comparison reported approximately 0.0000013 dB. DAE output SNR and SNR improvement use an absolute tolerance of 0.000002 dB. DAE PRD uses a relative tolerance of 0.00000025 and an absolute tolerance of 0.0000001. Other waveform comparisons use relative and absolute tolerances of 0.0000001. Dataset and checkpoint hashes and the per-pair NeuroKit TP/FP/FN counts in §9.5 must match exactly.
 
 Compare method and pair IDs and waveform scores across runs. Use call times as measurements specific to each execution. The verification metadata records the hashes and provenance of each run. English and Turkish application labels use the same internal IDs and metric values.
 

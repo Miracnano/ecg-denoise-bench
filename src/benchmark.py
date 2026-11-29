@@ -185,6 +185,17 @@ def evaluate_pairs(test, clean, noisy, ref, fs, methods, *, warmup=True, return_
     return (results, outputs) if return_outputs else results
 
 
+def archive_metric_matches(method, metric, measured, archived):
+    """Arşivdeki dalga şekli metriklerini skaler veya dizi olarak karşılaştır."""
+    rtol, atol = 1e-7, 1e-7
+    if method == "dae":
+        if metric in ("snr_out", "snr_imp"):
+            rtol, atol = 0.0, 2e-6  # dB; float32 CPU çıkarımındaki fark
+        elif metric == "prd":
+            rtol = 2.5e-7  # 2e-6 dB için bağıl hata yaklaşık 2.3e-7
+    return np.isclose(measured, archived, rtol=rtol, atol=atol, equal_nan=False)
+
+
 def metric_validity(results):
     """NaN/inf değerleri ortalamalarda görünmez hale gelmeden say."""
     rows = []
@@ -211,11 +222,27 @@ def output_paths(out, data_dir, checkpoint, training_meta_path):
                     out.parent / "figures" / "boxplot_method_noise.png",
                     out.parent / "figures" / "line_method_snr.png", out.parent / "benchmark_meta.json"]
     root = ROOT.resolve()
+    run_dir = out.parent.resolve()
     results_dir = (root / "results").resolve()
     protected_dirs = (root / "src", root / "tests", root / "notebooks", root / "data", Path(data_dir))
     protected_dirs = tuple(folder.resolve() for folder in protected_dirs)
     model_files = (Path(checkpoint).resolve(), Path(training_meta_path).resolve())
+    if run_dir.is_relative_to(results_dir):
+        if out.name != "results.csv" or any(
+            run_dir.is_relative_to(results_dir / folder) for folder in ("figures", "reports")
+        ):
+            raise ValueError("Depoda her koşu kendi klasöründeki results.csv dosyasına yazılmalı.")
+    elif out.name.lower() in {
+        "rpeak_pairs.csv", "rpeak_results.csv", "detector_pairs.csv", "detector_summary.csv",
+        "detector_by_noise.csv", "detector_overall.csv", "dae_training_history.csv",
+        "noise_psd_diagnostics.csv", "noise_type_comparison.csv",
+    }:
+        raise ValueError("Bu CSV adı başka bir analizin çıktısı için ayrılmış.")
+
     targets = [destination.resolve() for destination in destinations]
+    if any(target != run_dir / dest.relative_to(out.parent)
+           for dest, target in zip(destinations, targets)):
+        raise ValueError("Benchmark dosyaları başka bir konuma yönlendirilemez.")
     for target in targets:
         if target.is_relative_to(root) and not target.is_relative_to(results_dir):
             raise ValueError("Depo içindeki benchmark çıktıları results/ altında olmalı.")
@@ -359,7 +386,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data" / "processed")
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "results.csv",
-                        help="Sonuç CSV dosyası. Depo içindeki hedefler results/ altında olmalı.")
+                        help="Sonuç CSV dosyası. Depoda results/results.csv veya ayrı bir koşu klasöründe results.csv kullanın.")
     parser.add_argument("--methods", type=parse_methods, default=list(METHOD_NAMES))
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "results" / "dae.pt")
     parser.add_argument("--training-meta", type=Path, default=ROOT / "results" / "dae_training_meta.json")

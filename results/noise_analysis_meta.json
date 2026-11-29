@@ -35,9 +35,13 @@
     "https://pywavelets.readthedocs.io/en/latest/ref/thresholding-functions.html"
   ],
   "output_sha256": {
-    "noise_type_analysis.md": "45c0050f463ffef5dc022da97b7b6b3b7b0c6dd76cedb4ec1cfc4cf1578f0d98",
+    "reports/noise_type_analysis.2026-10-27.md": "45c0050f463ffef5dc022da97b7b6b3b7b0c6dd76cedb4ec1cfc4cf1578f0d98",
     "noise_type_comparison.csv": "3ff55ab0c0f72fa38be7f56516372151b3a75dd1a97cece09f987130f3ca86cd",
     "noise_psd_diagnostics.csv": "0f83ca85f4884b7122b5536b136c4e386c09ca6a6a9d72bb0092ffdcd3bf8d74",
     "figures/noise_spectrum_test.png": "40812c1a3084604239c582095f5f2b00fc4aa76f60b208de7c302e5d780c5810"
+  },
+  "published_report_sha256": {
+    "noise_type_analysis.md": "6bda27f0c70820fb4a71614be73827521fc25faab231cbc5212729b04f3aca34",
+    "noise_type_analysis.en.md": "8eafc33edec3eaccc7e0974bd2bc5998084999ec08e941d5941495a28f65832b"
   }
 }

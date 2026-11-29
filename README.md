@@ -110,7 +110,9 @@ Veri üretimi ve eğitim otomatik benchmark önkoşulu değildir. `make data`,
 `src/make_dataset.py` içindeki mevcut protokolü kullanır; E02 olarak tartışılan
 gürültü başlangıç sınırı değişikliği uygulanmamıştır
 (`last_noise_start_inclusive=false`). Yeni üretimde `meta.json` ortam bilgileri
-değişirse modelin beklediği dosya hash'leri de değişebilir.
+veya `manifest.csv` dosyasındaki satır sonları ya da ondalık gösterim
+değişirse sinyal dizileri aynı kalsa bile dosya kimliği değişebilir. Hazır
+checkpoint, eğitim sırasında kaydedilen veri paketinin özetlerini gerektirir.
 
 ## Tek komutla benchmark
 
@@ -135,7 +137,9 @@ autoencoder eğitmez. Aynı hedefteki mevcut benchmark dosyalarını yeniler:
 | `results/figures/line_method_snr.png` | Giriş SNR'ına göre ortalama SNR iyileşmesi |
 
 Modelleme defterinin 6. bölümü aynı benchmark ve kayıt yordamını kullanır.
-Sonuç CSV'si, özet ve metadata aynı çalıştırmaya ait olmalıdır.
+Depo içindeki her koşuda ana tablonun adı `results.csv` olmalıdır. Özetler,
+figürler ve metadata aynı klasördeki koşuya aittir. Her yeni deney için ayrı
+bir klasör kullanılır.
 
 Farklı bir Python yorumlayıcısı seçmek için `PYTHON`, çıktıyı başka bir klasöre
 almak için `BENCH_OUT` verilebilir. Örnekteki Python yolu kuruluma göre değiştirilir.
@@ -218,9 +222,12 @@ kayıt bilgileriyle birlikte teslim edilir. Arşiv metaverisindeki yerel
 yollar kayıt noktasını belirtir. Yeni çalışma kopyasında dosyalar proje
 köküne göre çözülür.
 
-`noise_type_analysis.md` ve bağlı gürültü tabloları, 27 Ekim 2026'daki ayrı
-bir çalıştırmayı açıklar. `noise_analysis_meta.json` o çalıştırmanın sonuç
-özetini ve analiz metninin o tarihteki sürümünün dosya özetini saklar.
+Gürültü analizi 27 Ekim 2026'daki ayrı bir koşuya aittir.
+[Özgün rapor](results/reports/noise_type_analysis.2026-10-27.md), iki gürültü tablosu ve spektrum grafiği
+[analiz metaverisindeki](results/noise_analysis_meta.json) `output_sha256` özetleriyle doğrulanabilir.
+Yayıma hazırlanan [Türkçe](results/noise_type_analysis.md) ve [İngilizce](results/noise_type_analysis.en.md)
+metinlerin özetleri `published_report_sha256` alanındadır. Metaverideki `results_sha256`
+özgün koşunun girdi CSV’sini tanımlar. Depodaki ana benchmark CSV’si başka bir koşuya aittir.
 
 Her gürültü sütunu dört SNR düzeyindeki 240 çiftin ortalama
 **SNR iyileşmesidir (dB; yüksek daha iyi)**. Süre tek 10 saniyelik segment içindir.
@@ -337,11 +344,20 @@ veri/model yükleme, girdi kopyalama ve metrik hesaplama hariçtir.
 bayt düzeyinde aynı olması beklenmez.** Süre dışındaki metrikler aynı veri,
 checkpoint ve ortamda karşılaştırılmalıdır.
 
-`PROJE.md` sıfırdan sonuç üretimini ve tekrarlanabilirliği teslim kriteri
-olarak tanımlar. Bu teslimde temiz bir çalışma kopyası, hazır veri ve model
-dosyalarını kullanarak benchmark sonuçlarını yeniden hesaplar. Veriyi
-PhysioNet'ten yeniden üretmek ve modeli yeniden eğitmek, yukarıda açıklanan
-ayrı deney akışıdır.
+İlk proje tanımında sonuçların sıfırdan üretilebilmesi hedefleniyordu.
+[Güncel yayın planında](PROJE.md) tek komutla tekrarlanan adım, hazır veri ve
+checkpoint ile dalga şekli benchmark’ının yeniden hesaplanmasıdır. PhysioNet’teki
+ham kayıtlardan veri çiftlerini üretme, modeli eğitme ve R-tepesi tablolarını
+oluşturma adımları ayrı çalıştırılır.
+
+Modelleme notebook’unun 9.5 ve 9.6 bölümlerinde DAE çıkarımı 32 bit kayan
+noktalı sayılarla yapılır. Aynı 720 test çiftinde iki alternatif CPU hesaplama
+yoluyla ölçülen en büyük SNR farkı 0,00000081 dB, Linux karşılaştırmasında
+bildirilen fark yaklaşık 0,0000013 dB’dir. DAE çıkış SNR’ı ve SNR iyileşmesi
+için mutlak sınır 0,000002 dB’dir. PRD için bağıl tolerans 0,00000025, mutlak
+tolerans 0,0000001’dir. Kalan dalga şekli karşılaştırmaları için bağıl ve mutlak
+tolerans 0,0000001’dir. Veri ve checkpoint özetleri birebir eşleşmelidir.
+9.5’teki NeuroKit TP/FP/FN sayımları da her çift için tam eşitlikle doğrulanır.
 
 Kayıtlı sonuçları koruyarak aynı deneyin iki çalıştırması için ayrı çıktı
 dizinleri kullanılabilir.

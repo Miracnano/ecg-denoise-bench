@@ -16,7 +16,8 @@ import torch
 from torch import nn
 
 from src.benchmark import (ROOT, evaluate_pairs, metric_validity, parse_methods,
-                           file_hash, main, save_benchmark_results, load_dataset, publish_output)
+                           archive_metric_matches, file_hash, main, output_paths,
+                           save_benchmark_results, load_dataset, publish_output)
 from src.model import DAEDenoiser, normalize
 from src.summarize import summarize_results
 
@@ -43,11 +44,47 @@ class BenchmarkTests(unittest.TestCase):
     def test_cli_rejects_unsafe_output_paths_before_loading_data(self):
         for path in (ROOT / "README.md", ROOT / "app.py", ROOT / "benchmark.csv",
                      ROOT / "results" / "summary_method_noise_snr.csv",
-                     ROOT / "results" / "dae.pt"):
+                     ROOT / "results" / "dae.pt", ROOT / "results" / "rpeak_pairs.csv",
+                     ROOT / "results" / "detector_pairs.csv", ROOT / "results" / "alternative.csv",
+                     ROOT / "results" / "experiments" / "dae_training_history.csv",
+                     ROOT / "results" / "reports" / "results.csv",
+                     ROOT / "results" / "figures" / "en" / "results.csv"):
             with self.subTest(path=path), patch("src.benchmark.load_dataset") as load:
                 with self.assertRaises(ValueError):
                     main(["--out", str(path)])
                 load.assert_not_called()
+
+    def test_separate_run_targets_keep_their_own_benchmark_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            external = Path(directory)
+            for target in (ROOT / "results" / "results.csv",
+                           ROOT / "results" / "experiment" / "results.csv",
+                           external / "custom.csv"):
+                with self.subTest(target=target):
+                    destinations = output_paths(target, ROOT / "data", ROOT / "results/dae.pt",
+                                                ROOT / "results/dae_training_meta.json")
+                    self.assertEqual(destinations[0], target)
+                    self.assertIn(target.parent / "benchmark_meta.json", destinations)
+                    self.assertTrue(all(path.is_relative_to(target.parent) for path in destinations))
+            for name in ("rpeak_pairs.csv", "detector_pairs.csv"):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    output_paths(external / name, ROOT / "data", ROOT / "results/dae.pt",
+                                 ROOT / "results/dae_training_meta.json")
+
+    def test_archived_dae_metrics_allow_measured_cpu_variation_only(self):
+        # Linux/Python 3.12, çift 1686; sıfıra yakın SNR için de aynı mutlak sınır.
+        archived = np.array([-0.477503945, 0.0])
+        measured = np.array([-0.477504340, 1.3e-6])
+        for metric in ("snr_out", "snr_imp"):
+            np.testing.assert_array_equal(archive_metric_matches("dae", metric, measured, archived),
+                                          [True, True])
+            self.assertFalse(archive_metric_matches("dae", metric, 2.1e-6, 0.0))
+            self.assertFalse(archive_metric_matches("dae", metric, -0.4776, archived[0]))
+            self.assertFalse(archive_metric_matches("bandpass", metric, measured[0], archived[0]))
+        self.assertTrue(archive_metric_matches("dae", "prd", 100.00002, 100.0))
+        self.assertFalse(archive_metric_matches("dae", "prd", 100.00004, 100.0))
+        for metric in ("snr_in", "rmse", "corr"):
+            self.assertFalse(archive_metric_matches("dae", metric, measured[0], archived[0]))
 
     def test_all_methods_see_same_test_pairs_and_correct_targets(self):
         identity = lambda x, fs, ref: x
