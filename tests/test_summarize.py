@@ -1,11 +1,17 @@
 """Raporun tüm yöntemlerde aynı çiftleri karşılaştırdığını doğrular."""
 
+import contextlib
+import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
-from src.summarize import make_summary, validate_results
+from src.summarize import FIGURE_PATHS, SUMMARY_CSV, main, make_summary, sha256, validate_results
 
 
 class SummaryTests(unittest.TestCase):
@@ -55,6 +61,42 @@ class SummaryTests(unittest.TestCase):
         changed.loc[0, "snr_imp"] = 9.0
         with self.assertRaisesRegex(ValueError, "SNR iyileşmesi"):
             validate_results(changed, self.run_meta, self.dataset_meta)
+
+    def test_cli_keeps_each_run_summary_with_its_own_csv(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            data = root / "data/processed"
+            data.mkdir(parents=True)
+            (data / "meta.json").write_text(json.dumps({**self.dataset_meta, "dataset_id": "test"}),
+                                            encoding="utf-8")
+            published = root / "results"
+            separate = published / "separate"
+            separate.mkdir(parents=True)
+            for folder, results, methods in (
+                (published, self.results, self.run_meta["methods"]),
+                (separate, self.results[self.results.method == "bandpass"], ["bandpass"]),
+            ):
+                source = folder / "results.csv"
+                results.to_csv(source, index=False)
+                meta = {**self.run_meta, "methods": methods, "dataset_id": "test",
+                        "results_sha256": sha256(source)}
+                (folder / "benchmark_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+            full = published / "full"
+            full.mkdir()
+            for name in ("results.csv", "benchmark_meta.json"):
+                (full / name).write_bytes((published / name).read_bytes())
+            paths = ("results.csv", SUMMARY_CSV, *FIGURE_PATHS)
+            with patch("src.summarize.ROOT", root):
+                self.assertEqual(len(main([])), 8)
+                before = {path: sha256(published / path) for path in paths}
+                self.assertEqual(len(main(["--results", str(separate / "results.csv")])), 4)
+                self.assertEqual(len(pd.read_csv(separate / SUMMARY_CSV)), 4)
+                self.assertTrue(all((separate / path).is_file() for path in FIGURE_PATHS))
+                for source in (separate / "results.csv", full / "results.csv"):
+                    with self.subTest(source=source), self.assertRaisesRegex(ValueError, "Ana results/"):
+                        main(["--results", str(source), "--out-dir", str(published)])
+                self.assertEqual({path: sha256(published / path) for path in paths}, before)
 
 
 if __name__ == "__main__":

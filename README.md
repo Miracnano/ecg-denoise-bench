@@ -155,6 +155,13 @@ yalnız klasik yöntemler ayrı bir sonuç klasöründe çalıştırılabilir:
 make bench BENCH_OUT=results/klasik/results.csv BENCH_ARGS="--methods ecg_clean,bandpass,wavelet,nlms"
 ```
 
+Kayıtlı bir benchmark’ın özetini ve iki grafiğini tekrar üretmek için
+`python -m src.summarize --results results/klasik/results.csv` çalıştır.
+Çıktılar varsayılan olarak girdi CSV’sinin klasörüne, bu örnekte `results/klasik/`
+altına yazılır. `--out-dir` ile ayrı bir hedef seçilebilir. Ana `results/`
+klasörü yalnızca `results/results.csv` için kullanılabilir. Argümansız
+`python -m src.summarize` bu ana koşuyu özetler.
+
 Make kullanmadan aynı ana akış: `python -B -m src.benchmark`.
 Diğer seçenekler: `python -B -m src.benchmark --help`.
 

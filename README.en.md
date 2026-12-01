@@ -53,6 +53,13 @@ The loader checks file hashes, dataset identity, array shapes, record-level spli
 | `figures/boxplot_method_noise.png` | SNR-improvement distributions by method and noise |
 | `figures/line_method_snr.png` | Mean improvement by input SNR |
 
+To regenerate the summary and both plots for a saved run, use
+`python -m src.summarize --results results/klasik/results.csv`. By default,
+the outputs go beside the input CSV, in `results/klasik/` in this example.
+Use `--out-dir` to choose another output directory. The main `results/`
+directory is reserved for `results/results.csv`. Running
+`python -m src.summarize` without arguments summarizes that main run.
+
 For a classical-only comparison, use:
 
 ~~~powershell

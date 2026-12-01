@@ -1,6 +1,7 @@
 """Hafta 3 sonuç özeti: yöntem x gürültü x giriş SNR tablosu ve iki figür.
 
 Proje kökünden: python -B -m src.summarize
+Özet ve grafikler varsayılan olarak girdi CSV’sinin klasörüne yazılır.
 Benchmark sonuçları okunur; yöntemler veya model yeniden çalıştırılmaz.
 """
 
@@ -16,6 +17,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+SUMMARY_CSV = "summary_method_noise_snr.csv"
+FIGURE_PATHS = (Path("figures/boxplot_method_noise.png"), Path("figures/line_method_snr.png"))
 NOISE_LABELS = {"bw": "BW · taban kayması", "ma": "MA · kas", "em": "EM · elektrot"}
 COLORS = {
     "ecg_clean": "#0072B2", "bandpass": "#D55E00", "wavelet": "#009E73",
@@ -139,7 +142,7 @@ def _draw_figures(results, summary, methods, noise_types, snr_levels, out_dir):
         ax.set_xlabel("Yöntem")
     axes[0].set_ylabel("SNR iyileşmesi (dB)")
     fig.suptitle("Test çiftleri: yöntem ve gürültü tipine göre dağılım · tüm giriş SNR düzeyleri")
-    fig.savefig(figures / "boxplot_method_noise.png", dpi=160)
+    fig.savefig(Path(out_dir) / FIGURE_PATHS[0], dpi=160)
     fig.clear()
 
     fig = Figure(figsize=(16, 5.1), layout="constrained")
@@ -159,17 +162,29 @@ def _draw_figures(results, summary, methods, noise_types, snr_levels, out_dir):
     axes[0].set_ylabel("Ortalama SNR iyileşmesi (dB)")
     axes[-1].legend(loc="upper right", fontsize=8)
     fig.suptitle("Test çiftleri: gürültü tipi ve giriş SNR düzeyine göre ortalama iyileşme")
-    fig.savefig(figures / "line_method_snr.png", dpi=160)
+    fig.savefig(Path(out_dir) / FIGURE_PATHS[1], dpi=160)
     fig.clear()
 
 
-def summarize_results(results_path, out_dir, *, verbose=True):
+def summarize_results(results_path, out_dir=None, *, verbose=True):
     """CLI ve benchmark kaydının çağırdığı ortak raporlama işlevi."""
     source = Path(results_path).resolve()
-    out_dir = Path(out_dir).resolve()
+    out_dir = source.parent if out_dir is None else Path(out_dir).resolve()
+    published_dir = (ROOT / "results").resolve()
+    reports = (SUMMARY_CSV, *FIGURE_PATHS)
+    targets = {(out_dir / report).resolve() for report in reports}
+    published_targets = {(published_dir / report).resolve() for report in reports}
+    if source != (published_dir / "results.csv").resolve() and (
+        out_dir == published_dir or targets & published_targets
+    ):
+        raise ValueError("Ana results/ klasöründeki raporlar için results/results.csv gerekir. "
+                         "Ayrı bir koşuyu özetlemek için --out-dir seçeneğini kaldırın "
+                         "veya o koşuya özel bir klasör seçin.")
     if any(out_dir.is_relative_to((ROOT / name).resolve()) for name in ("data", "src", "tests", "notebooks")):
         raise ValueError("Özet çıktısı veri, kaynak veya notebook klasörüne yazılamaz.")
     benchmark_meta_path = source.parent / "benchmark_meta.json"
+    if targets.intersection((source, benchmark_meta_path.resolve())):
+        raise ValueError("Özet dosyaları benchmark girdilerinin üzerine yazamaz.")
     run_meta = json.loads(benchmark_meta_path.read_text(encoding="utf-8"))
     if sha256(source) != run_meta["results_sha256"]:
         raise ValueError("results.csv benchmark_meta.json dosya özetiyle eşleşmiyor.")
@@ -184,9 +199,7 @@ def summarize_results(results_path, out_dir, *, verbose=True):
     if len(summary) != expected_rows or not summary.pair_count.eq(group_size).all():
         raise RuntimeError("Özet tablo koşulları eksik.")
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "summary_method_noise_snr.csv"
-    if target.resolve() in (source, benchmark_meta_path.resolve()):
-        raise ValueError("Özet dosyası benchmark girdisinin üzerine yazamaz.")
+    target = out_dir / SUMMARY_CSV
     summary.to_csv(target, index=False)
     draw_figures(results, summary, methods, noise_types, snr_levels, out_dir)
     if verbose:
@@ -195,16 +208,18 @@ def summarize_results(results_path, out_dir, *, verbose=True):
         display_table = results.groupby(["method", "noise_type"]).snr_imp.mean().unstack("noise_type")
         print(display_table.reindex(index=methods, columns=noise_types).round(2).to_string())
         print(f"Kaydedildi: {target}")
-        print(f"Figürler: {out_dir / 'figures' / 'boxplot_method_noise.png'}, "
-              f"{out_dir / 'figures' / 'line_method_snr.png'}")
+        print("Figürler:", ", ".join(str(out_dir / path) for path in FIGURE_PATHS))
     return summary
 
 
 def main(argv=None):
     """Sonuç tablosunu okuyup benchmark özetini ve karşılaştırma grafiklerini yaz."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--results", type=Path, default=ROOT / "results" / "results.csv")
-    parser.add_argument("--out-dir", type=Path, default=ROOT / "results")
+    parser.add_argument("--results", type=Path, default=ROOT / "results" / "results.csv",
+                        help="Benchmark CSV’si (varsayılan: results/results.csv).")
+    parser.add_argument("--out-dir", type=Path,
+                        help="Varsayılan: girdi CSV’sinin klasörü. Ana results/ klasörü yalnızca "
+                             "results/results.csv için kullanılabilir.")
     args = parser.parse_args(argv)
     return summarize_results(args.results, args.out_dir)
 
