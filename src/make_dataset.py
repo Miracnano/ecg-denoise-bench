@@ -372,9 +372,19 @@ def main(seed, out_dir):
     print(manifest.head().to_string(index=False))
 
 
-if __name__ == "__main__":
+def cli(argv=None):
+    """Varsayılan olarak ayrı bir aday veri paketi üret."""
+    data = Path(__file__).resolve().parents[1] / "data"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", default="data/processed")
-    args = parser.parse_args()
+    parser.add_argument("--out", type=Path, default=data / "processed_candidate")
+    parser.add_argument("--replace-published", action="store_true",
+                        help="Açıkça seçilen data/processed paketinin üzerine yazmaya izin ver.")
+    args = parser.parse_args(argv)
+    if args.out.resolve() == (data / "processed").resolve() and not args.replace_published:
+        parser.error("data/processed için --replace-published gerekir. Aday paket için --out seçeneğini kaldırın.")
     main(args.seed, args.out)
+
+
+if __name__ == "__main__":
+    cli()

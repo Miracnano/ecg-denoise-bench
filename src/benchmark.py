@@ -1,7 +1,7 @@
 """Tüm test çiftleri x seçilen yöntemler için metrik ve süre benchmark'ı.
 
 Proje kökünden: python -B -m src.benchmark
-Seçim: python -B -m src.benchmark --methods bandpass,wavelet,nlms
+Seçim: python -B -m src.benchmark --methods bandpass,wavelet,nlms --out results/klasik/results.csv
 
 Varsayılan beş yöntemdir; DAE ağırlıkları eksikse sessizce atlanmaz.
 Süre yalnızca tek segment yöntem çağrısıdır: veri/model yükleme, kopyalama
@@ -139,7 +139,11 @@ def build_methods(names, meta, hashes, checkpoint, training_meta_path):
                 or training["model"] != "ConvDAE"
                 or training["normalization"] != "per_noisy_window_mean_and_std_plus_1e-8_shared_with_target"
                 or set(map(str, training["train_records"])) & set(map(str, meta["test_records"]))):
-            raise ValueError("DAE eğitim metadata'sı veri/model protokolüyle eşleşmiyor.")
+            raise ValueError(
+                "DAE eğitim metadata'sı veri/model protokolüyle eşleşmiyor. "
+                "Hazır modeli arşivdeki data/processed ile kullanın. Yeni paket için o paketle "
+                "eğitilmiş modeli --checkpoint ve --training-meta ile seçin."
+            )
         dae = DAEDenoiser(checkpoint, fs=meta["fs"], seg_len=meta["seg_len"],
                           kernel_size=training["kernel_size"])
         available["dae"] = lambda x, fs, ref: dae(x, fs)
@@ -211,7 +215,7 @@ def metric_validity(results):
     return pd.DataFrame(rows)
 
 
-def output_paths(out, data_dir, checkpoint, training_meta_path):
+def output_paths(out, data_dir, checkpoint, training_meta_path, *, methods=METHOD_NAMES):
     """Sonuç CSV'si ve bağlı çıktıların hedeflerini kayıttan önce doğrula."""
     out = Path(out)
     if out.suffix.lower() != ".csv":
@@ -222,6 +226,8 @@ def output_paths(out, data_dir, checkpoint, training_meta_path):
                     out.parent / "figures" / "boxplot_method_noise.png",
                     out.parent / "figures" / "line_method_snr.png", out.parent / "benchmark_meta.json"]
     root = ROOT.resolve()
+    if out.resolve() == (root / "results/results.csv").resolve() and set(methods) != set(METHOD_NAMES):
+        raise ValueError("Kısmi benchmark için ayrı bir hedef seçin: --out results/deneme/results.csv")
     run_dir = out.parent.resolve()
     results_dir = (root / "results").resolve()
     protected_dirs = (root / "src", root / "tests", root / "notebooks", root / "data", Path(data_dir))
@@ -289,10 +295,10 @@ def save_benchmark_results(results, *, out, data_dir, meta, manifest, hashes,
                            origin="script",
                            timing_policy="one_untimed_warmup_then_single_segment_call_perf_counter"):
     """Notebook ve CLI için tek kayıt kapısı; bağlı özet/figürleri de yenile."""
-    destinations = output_paths(out, data_dir, checkpoint, training_meta_path)
     out, data_dir = Path(out), Path(data_dir)
     results = canonical_results(results, manifest)
     names = results.method.drop_duplicates().tolist()
+    destinations = output_paths(out, data_dir, checkpoint, training_meta_path, methods=names)
     test = manifest.loc[manifest.split == "test"]
     if hashes != {name: file_hash(data_dir / name) for name in DATA_FILES}:
         raise RuntimeError("Dataset değişti; sonuçlar kaydedilmedi.")
@@ -363,7 +369,7 @@ def run_benchmark(data_dir=ROOT / "data" / "processed", out=ROOT / "results" / "
     """Ortak hesaplama/kayıt akışı; (sonuçlar, sinyal çıktıları, test manifesti)."""
     names = parse_methods(",".join(names))
     data_dir = Path(data_dir)
-    output_paths(out, data_dir, checkpoint, training_meta_path)
+    output_paths(out, data_dir, checkpoint, training_meta_path, methods=names)
     meta, mf, clean, noisy, ref, hashes = load_dataset(data_dir)
     if "dae" in names:
         import torch
@@ -387,7 +393,8 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, default=ROOT / "data" / "processed")
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "results.csv",
                         help="Sonuç CSV dosyası. Depoda results/results.csv veya ayrı bir koşu klasöründe results.csv kullanın.")
-    parser.add_argument("--methods", type=parse_methods, default=list(METHOD_NAMES))
+    parser.add_argument("--methods", type=parse_methods, default=list(METHOD_NAMES),
+                        help="Yöntem alt kümesi için ayrı bir --out klasörü gerekir.")
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "results" / "dae.pt")
     parser.add_argument("--training-meta", type=Path, default=ROOT / "results" / "dae_training_meta.json")
     args = parser.parse_args(argv)

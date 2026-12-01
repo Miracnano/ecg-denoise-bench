@@ -95,6 +95,19 @@ Noise types are baseline wander (BW), muscle artifact (MA) and electrode motion 
 
 The ConvDAE uses the mean and standard deviation of the noisy input for both input and target normalization. Training used Adam, MSE, a batch size of 64 and 15 epochs. The final epoch was specified before testing. R-peak matching uses the fixed NeuroKit detector, one-to-one matching within ±50 ms (18 samples) and zero edge trim. Sensitivity is TP/(TP+FN) and PPV is TP/(TP+FP). Aggregate ratios use pooled counts. A zero denominator gives NaN. Read these scores as a beat-detection comparison. RR-interval and HRV timing accuracy require separate validation.
 
+### Noise-window overlap
+
+Run `python -m src.audit_noise_overlap` to count each test window once using its longest intersection with any training window from the same NSTDB recording.
+
+| Shared samples with one training window | BW (240) | MA (240) | EM (240) | Total (720) |
+| --- | ---: | ---: | ---: | ---: |
+| At least one | 240 | 234 | 239 | 713 |
+| At least 1,800 (5 s) | 228 | 216 | 225 | 669 |
+
+EM pairs 8 (training) and 2348 (test) share 3,599 of 3,600 raw noise samples. The three test ECG records were held out, but noise recordings are shared. These results measure performance on new ECG records under that noise sampling protocol. Overlap alone cannot establish whether the DAE memorized noise. Testing generalization to unseen noise intervals requires a separate experiment with disjoint time blocks, windows fully contained within each block, a newly trained DAE and separate validation and final test data.
+
+Each input SNR draws its own noise excerpt. A single ECG window's four outcomes therefore reflect both noise level and excerpt. Section 4 of the data-preparation notebook illustrates the controlled case by scaling one fixed MA excerpt.
+
 ## Recorded results
 
 Each noise column gives **mean SNR improvement in dB across 240 test pairs**. Mean call time is per 10-second segment.
@@ -107,7 +120,7 @@ Each noise column gives **mean SNR improvement in dB across 240 test pairs**. Me
 | `nlms` | 0.27 | −1.63 | −2.43 | 48.34 |
 | `dae` | 3.79 | **3.72** | **2.99** | 6.05 |
 
-Bandpass leads BW. DAE leads the aggregate MA and EM results. The ranking also changes with input level. On MA, bandpass leads at 6 and 12 dB, and DAE leads at −6 and 0 dB. EM overlaps the ECG's frequency range. The [English noise analysis](results/noise_type_analysis.en.md) relates this overlap to the observations in the separate 27 October 2026 run. The [original report](results/reports/noise_type_analysis.2026-10-27.md), two noise tables and the spectrum figure match `output_sha256` in the [analysis metadata](results/noise_analysis_meta.json). The `published_report_sha256` field identifies the edited Turkish and English editions. The historical input CSV is identified by `results_sha256`. The published main benchmark CSV comes from a different run.
+Bandpass leads BW. DAE leads the aggregate MA and EM results. The ranking also changes with input level. On MA, bandpass leads at 6 and 12 dB, and DAE leads at −6 and 0 dB. EM overlaps the ECG's frequency range. The [English noise analysis](results/noise_type_analysis.en.md) relates this overlap to the observations in the separate 27 October 2026 run. The [original report](results/reports/noise_type_analysis.2026-10-27.md), two noise tables and the spectrum figure match `output_sha256` in the [analysis metadata](results/noise_analysis_meta.json). The `published_report_sha256` field identifies the edited Turkish and English editions. The historical input CSV is identified by `results_sha256`. That original CSV is unavailable in this repository, so the six published artifacts can be verified but the historical run cannot be reconstructed from its exact input here. The published main benchmark CSV comes from a different run.
 
 Mean SNR improvement over all conditions is 3.58 dB for bandpass and 3.50 dB for DAE. The DAE leads both aggregate R-peak metrics (95.35% sensitivity and 89.88% PPV versus 91.97% and 84.65% for bandpass). Its train-to-test mean SNR improvement falls from 5.48 to 3.50 dB. That generalization gap is consistent with overfitting and may also reflect differences between ECG records and the shared noise sources.
 
@@ -136,7 +149,13 @@ Treat generation and training as a new experiment. The delivered inputs are suff
 | `results/` | Checkpoint, recorded benchmark and detector tables, figures and reports |
 | `app.py` | Streamlit viewer in Turkish and English |
 
+The PhysioNet attribution and ODC-By 1.0 terms apply to the source data. The project does not specify a separate software license for its code.
+
 ## Verification
+
+Partial method selections require a separate `--out`, even when the published result path is supplied explicitly. Both `make data` and `python -m src.make_dataset` default to `data/processed_candidate`. Replacing the released package requires both `--out data/processed` and `--replace-published`.
+
+After a new waveform run, regenerate the beat tables before using them alongside it. The DOCX/PDF reports are snapshots. In an independent Linux rerun of Hamilton, pooled TP/FP/FN agreed with the archive but counts differed for 35 pairs across 10 of 12 conditions. The largest condition-level PPV difference was about 1.43 percentage points. New detector metadata records the OS, architecture and numerical package versions. The cause of the difference is unresolved.
 
 ~~~powershell
 make test PYTHON=.venv/Scripts/python.exe

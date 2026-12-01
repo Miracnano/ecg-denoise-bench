@@ -214,6 +214,19 @@ NSTDB gürültü kaynakları train/test arasında ayrılmadı; gürültü pencer
 tamamen bağımsız gürültü kaynaklarına genelleme iddiası taşımaz. Yalnız üç test
 kaydı bulunduğundan 720 çifti bağımsız hasta örneklemi gibi yorumlama.
 
+### Gürültü pencerelerinin örtüşmesi
+
+`python -m src.audit_noise_overlap` her test penceresini aynı NSTDB kaydındaki eğitim pencereleriyle karşılaştırır. Tabloda her test penceresi en uzun tekil kesişimine göre eşik başına bir kez sayılır.
+
+| Tek bir eğitim penceresiyle ortak örnek | BW (240) | MA (240) | EM (240) | Toplam (720) |
+| --- | ---: | ---: | ---: | ---: |
+| En az bir | 240 | 234 | 239 | 713 |
+| En az 1.800 (5 sn) | 228 | 216 | 225 | 669 |
+
+EM için eğitimdeki 8 ve testteki 2348 numaralı çiftler, 3.600 ham gürültü örneğinin 3.599’unu paylaşır. Testteki üç ECG kaydı eğitimde görülmemiştir. Örtüşme tek başına DAE’nin gürültüyü ezberlediğini göstermez. Görülmemiş gürültü zaman aralıklarına genellemeyi sınamak için ayrı bir deney gerekir. Bu deneyde önce ayrık zaman blokları belirlenmeli, her pencere bütünüyle kendi bloğundan seçilmeli ve DAE yeni eğitim verisiyle eğitilmelidir. Model seçiminde kullanılan doğrulama verisi nihai testten ayrı tutulmalıdır.
+
+Her SNR düzeyinde yeni bir gürültü parçası çekilir. Tek bir ECG segmentinin dört sonucu hem gürültü şiddetini hem de seçilen parçayı yansıtır. Veri hazırlama notebook’unun 4. bölümündeki kontrollü örnekte ise aynı MA parçası dört katsayıyla ölçeklenir.
+
 ## Teslimdeki kayıtlı sonuçların özeti
 
 Aşağıdaki değerler kaydedilmiş `results/results.csv` ve `timing_summary.csv`
@@ -227,7 +240,7 @@ Gürültü analizi 27 Ekim 2026'daki ayrı bir koşuya aittir.
 [analiz metaverisindeki](results/noise_analysis_meta.json) `output_sha256` özetleriyle doğrulanabilir.
 Yayıma hazırlanan [Türkçe](results/noise_type_analysis.md) ve [İngilizce](results/noise_type_analysis.en.md)
 metinlerin özetleri `published_report_sha256` alanındadır. Metaverideki `results_sha256`
-özgün koşunun girdi CSV’sini tanımlar. Depodaki ana benchmark CSV’si başka bir koşuya aittir.
+özgün koşunun girdi CSV’sini tanımlar. Özgün girdi CSV’si depoda bulunmuyor. Altı dosyanın doğrulanması mümkün, ancak tarihsel analiz bu depodaki girdilerden birebir yeniden üretilemiyor. Depodaki ana benchmark CSV’si başka bir koşuya aittir.
 
 Her gürültü sütunu dört SNR düzeyindeki 240 çiftin ortalama
 **SNR iyileşmesidir (dB; yüksek daha iyi)**. Süre tek 10 saniyelik segment içindir.
@@ -324,7 +337,13 @@ ecg-denoise-bench/
     └── reports/                # Hafta 3 yorum raporu: DOCX ve PDF
 ```
 
+PhysioNet veri atıfları ve ODC-By 1.0 koşulları veri kaynaklarına aittir. Proje kodu için ayrı bir yazılım lisansı belirtilmemiştir.
+
 ## Doğrulama ve tekrarlanabilirlik
+
+Kısmi yöntem seçimi ayrı bir `--out` gerektirir. Ana sonuç yolunun açıkça verilmesi de bu kuralı değiştirmez. Hem `make data` hem `python -m src.make_dataset` varsayılan olarak `data/processed_candidate` klasörüne yazar. Yayımlanmış paketi değiştirmek için `--out data/processed` ve `--replace-published` birlikte verilmelidir.
+
+DOCX/PDF raporları kaydedildikleri koşunun yorumudur. Bağımsız bir Linux tekrarında Hamilton için toplam TP/FP/FN arşivle eşleşirken 35 çiftin sayımları farklı çıkmıştır. Fark 12 koşulun 10’unda görülmüş, koşul düzeyindeki en büyük PPV farkı yaklaşık 1,43 yüzde puanı olmuştur. Yeni dedektör koşuları işletim sistemini, mimariyi ve sayısal paket sürümlerini kaydeder. Farkın nedeni doğrulanmamıştır.
 
 ```powershell
 make test

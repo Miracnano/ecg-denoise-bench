@@ -54,6 +54,16 @@ class BenchmarkTests(unittest.TestCase):
                     main(["--out", str(path)])
                 load.assert_not_called()
 
+    def test_partial_run_preserves_published_csv(self):
+        published = ROOT / "results/results.csv"
+        digest = file_hash(published)
+        for args in ([], ["--out", str(published)]):
+            with self.subTest(args=args), patch("src.benchmark.load_dataset") as load:
+                with self.assertRaisesRegex(ValueError, "--out"):
+                    main(["--methods", "bandpass", *args])
+                load.assert_not_called()
+                self.assertEqual(file_hash(published), digest)
+
     def test_separate_run_targets_keep_their_own_benchmark_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
             external = Path(directory)

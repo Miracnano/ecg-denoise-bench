@@ -22,6 +22,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 import neurokit2 as nk
 import numpy as np
 import pandas as pd
+import scipy
 
 from .benchmark import ROOT, DATA_FILES, file_hash, load_dataset, publish_output
 from .metrics import rpeak_metrics, sensitivity, ppv
@@ -185,6 +186,8 @@ def run_detector_comparison(data_dir=ROOT / "data" / "processed", out_dir=ROOT /
         "edge_margin_samples": edge_margin, "matching": "one_to_one_maximum_count",
         "aggregation": "sum_TP_FP_FN_then_compute_ratios", "undefined_ratio": "NaN",
         "timing_policy": "single_ecg_peaks_call_no_warmup_no_metric_time",
+        "os": platform.system(), "os_release": platform.release(), "architecture": platform.machine(),
+        "numpy_version": np.__version__, "scipy_version": scipy.__version__,
         "neurokit2_version": nk.__version__, "python_version": platform.python_version(),
         "source_sha256": {name: file_hash(ROOT / "src" / name)
                           for name in ("compare_detectors.py", "metrics.py", "benchmark.py")},
